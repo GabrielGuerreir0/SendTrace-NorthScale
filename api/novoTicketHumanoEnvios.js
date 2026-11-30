@@ -3,7 +3,8 @@
  *
  * Um e-mail por cliente (UM destinatário por mensagem), pela MESMA caixa e SMTP das respostas do agente (support@, `server/emailSuporte.js`) — por isso a
  * resposta do cliente cai na caixa que o fluxo n8n lê e entra NO MESMO ticket (INSERT ... ON CONFLICT (lower(remetente_email)) DO UPDATE).
- * A mesma caixa é o atendimento: o envio é ESPAÇADO e o TETO POR HORA (`config_disparos.sppl_ativo_max_por_hora`, padrão 120) soma os envios do Suporte Ativo.
+ * A mesma caixa é o atendimento: o envio é ESPAÇADO e tem TETO POR HORA (`config_disparos.sppl_ativo_max_por_hora`, padrão 120). Desde 30/11/2026 o Suporte Ativo
+ * (e o MONIT-SPPL) saem pelo Postmark, então NÃO entram mais nesta conta: ela só soma os envios do próprio Novo ticket.
  *
  * Ordem (tudo numa transação): cria o ticket → manda o e-mail → só então grava o horário do envio e confirma. Se o e-mail falhar, o ticket some (rollback) e a
  * linha volta para a fila (até 3 tentativas; depois "falhou", com "Tentar de novo" na tela): nunca fica ticket vazio. Enquanto a transação está aberta, uma resposta
@@ -98,8 +99,7 @@ export async function processarEnvioEquipe(log) {
     const teto = await tetoPorHora();
     for (;;) {
       const { rows: [h] } = await query(
-        `SELECT (SELECT count(*) FROM email_ia.suporte_equipe_envios WHERE status = 'enviado' AND enviado_em > now() - interval '1 hour')
-              + (SELECT count(*) FROM sppl_ativo_envios WHERE status = 'enviado' AND enviado_em > now() - interval '1 hour') AS n`);
+        `SELECT count(*) AS n FROM email_ia.suporte_equipe_envios WHERE status = 'enviado' AND enviado_em > now() - interval '1 hour'`);
       if (Number(h.n) >= teto) { log?.(`Suporte Humano, novo ticket: teto de ${teto} e-mails/hora atingido; o resto espera.`); break; }
       const r = await reservar();
       if (!r) break;
