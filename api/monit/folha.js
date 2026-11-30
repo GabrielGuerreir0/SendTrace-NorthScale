@@ -93,7 +93,7 @@ export async function montarFolha(transacaoId) {
   const dados = m ? enriquecer({ ...m, pedido_id: m.transacao_id }) : null;
   return {
     pedido: {
-      pedido_id: p.transacao_id, pedido: p.pedido, nome: p.nome, email: p.email, produtos: dados?.produtos ?? p.produto, plataforma: p.plataforma, fulfillment: p.provedor ?? 'sem fulfillment',
+      pedido_id: p.transacao_id, pedido: p.pedido, nome: p.nome || m?.nome_cliente || null, email: p.email || m?.email_cliente || null, produtos: dados?.produtos ?? p.produto, plataforma: p.plataforma, fulfillment: p.provedor ?? 'sem fulfillment',
       status_interno: p.status_interno, rastreio: p.tracking_number, transportadora: m?.transportadora ?? p.carrier_code, link_rastreio: p.tracking_url || (p.tracking_number ? LINK17(p.tracking_number) : null),
       endereco: p.endereco_entrega, valor: p.total, moeda: p.currency, data_pedido: p.order_created_at ?? p.criado_dv, ultimo_status_17t: p.ultimo_status ? rotuloSt17(p.ultimo_status) : null,
       reembolsado_em: p.reembolsado_em, chargeback_em: p.chargeback_em,

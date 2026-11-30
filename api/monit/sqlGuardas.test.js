@@ -22,8 +22,18 @@ test('e-mail e nome do cliente: a fulfillment (rastreio_cliente_fulfillment) é 
   for (const sql of [SQL_CLASSIFICAR, SQL_SEM_RASTREIO]) {
     const s = norm(sql);
     assert.match(s, /LEFT JOIN rastreio_cliente_fulfillment cf ON cf\.transacao_id = p\.transacao_id/);
-    assert.match(s, /coalesce\(nullif\(dv\.email, ''\), c1\.email, nullif\(cf\.email, ''\)\) AS email0/);
-    assert.match(s, /coalesce\(nullif\(dv\.nome, ''\), c1\.nome, nullif\(cf\.nome, ''\)\) AS nome0/);
+    assert.match(s, /c1\.email, ve\.email, nullif\(cf\.email, ''\)\) AS email0/);   // fulfillment (cf) por ÚLTIMO
+    assert.match(s, /c1\.nome, ve\.nome, nullif\(cf\.nome, ''\)\) AS nome0/);
+  }
+});
+
+test('e-mail e nome: a VENDA do pedido (origem, evento pelo número WP-, reenvio -RS) vem antes da fulfillment, nas duas consultas', () => {
+  for (const sql of [SQL_CLASSIFICAR, SQL_SEM_RASTREIO]) {
+    const s = norm(sql);
+    assert.match(s, /FROM rastreio_fullstack_origem og JOIN disparos_pos_venda d ON d\.transacao_id = og\.pedido_ref/);
+    assert.match(s, /FROM eventos_plataforma e WHERE e\.id_rastreio = p\.order_number/);
+    assert.match(s, /p\.order_number LIKE '%-RS' AND d\.transacao_id = left\(p\.order_number, -3\)/);
+    assert.match(s, /coalesce\(nullif\(dv\.email, ''\), c1\.email, ve\.email, nullif\(cf\.email, ''\)\) AS email0/);
   }
 });
 

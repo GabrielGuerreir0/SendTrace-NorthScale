@@ -21,6 +21,28 @@ const EV_CB = `('chargeback', 'sale.chargeback')`;
 /** "N Bottles" no texto do produto, senão o número no início; sem nenhum, 1 unidade. */
 const QTD = (c) => `coalesce((regexp_match(${c}, '([0-9]+)[[:space:]]*bottles?', 'i'))[1], (regexp_match(${c}, '^[[:space:]]*([0-9]+)'))[1], '1')::int`;
 
+/**
+ * VENDA do pedido quando a fulfillment usa OUTRO identificador (FullStack/JetPack/Tauk/Logicall…): o e-mail está na venda, mas o `transacao_id` do rastreio não é o da venda.
+ * Só roda para quem ainda está sem e-mail pela via direta (dv/c1). Ordem de confiança: 1-2 pedido de ORIGEM (rastreio_fullstack_origem → front ou upsell/downsell),
+ * 3 evento da plataforma pelo número WP-… (eventos_plataforma.id_rastreio), 4 venda cujo id_rastreio é o número, 5-7 REENVIO (número termina em -RS): a venda do pedido ORIGINAL.
+ * Os índices por id_rastreio são da migração 146.
+ */
+const SEM_VIA_DIRETA = "coalesce(nullif(dv.email, ''), c1.email) IS NULL";
+const VENDA_LATERAL = `
+    LEFT JOIN LATERAL (
+      SELECT x.email, x.nome FROM (
+        SELECT nullif(d.email, '') AS email, nullif(d.nome, '') AS nome, 1 AS o FROM rastreio_fullstack_origem og JOIN disparos_pos_venda d ON d.transacao_id = og.pedido_ref
+         WHERE og.transacao_id = p.transacao_id AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(c2.email, ''), nullif(c2.nome, ''), 2 FROM rastreio_fullstack_origem og JOIN compras_upsell_downsell c2 ON c2.transacao_id = og.pedido_ref
+         WHERE og.transacao_id = p.transacao_id AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(e.email, ''), NULL, 3 FROM eventos_plataforma e WHERE e.id_rastreio = p.order_number AND p.order_number <> '' AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), 4 FROM disparos_pos_venda d WHERE d.id_rastreio = p.order_number AND p.order_number <> '' AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), 5 FROM disparos_pos_venda d WHERE p.order_number LIKE '%-RS' AND d.transacao_id = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), 6 FROM disparos_pos_venda d WHERE p.order_number LIKE '%-RS' AND d.id_rastreio = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(e.email, ''), NULL, 7 FROM eventos_plataforma e WHERE p.order_number LIKE '%-RS' AND e.id_rastreio = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
+      ) x WHERE x.email IS NOT NULL ORDER BY x.o LIMIT 1
+    ) ve ON true`;
+
 export const SQL_CLASSIFICAR = `
 WITH base0 AS (
   SELECT p.transacao_id, p.order_number,
@@ -30,7 +52,7 @@ WITH base0 AS (
          p.status_interno, p.tracking_number, p.carrier_code, p.tracking_url, p.tracking_status, p.tracking, p.shipped_at,
          p.endereco_entrega, p.total, p.currency, p.transferido_redrock_em,
          dv.criado_em AS criado_dv, dv.reembolsado_em, dv.chargeback_em, dv.plataforma AS plataforma_dv,
-         coalesce(nullif(dv.email, ''), c1.email, nullif(cf.email, '')) AS email0, coalesce(nullif(dv.nome, ''), c1.nome, nullif(cf.nome, '')) AS nome0,
+         coalesce(nullif(dv.email, ''), c1.email, ve.email, nullif(cf.email, '')) AS email0, coalesce(nullif(dv.nome, ''), c1.nome, ve.nome, nullif(cf.nome, '')) AS nome0,
          coalesce(nullif(dv.produto, ''), c1.produto) AS produto_principal,
          coalesce(nullif(btrim(dv.plataforma), ''), nullif(btrim(c1.plataforma), '')) AS plataforma,
          g.numero AS numero_17t, g.ultimo_status, g.ultimo_substatus,
@@ -40,7 +62,7 @@ WITH base0 AS (
     LEFT JOIN rastreio_cliente_fulfillment cf ON cf.transacao_id = p.transacao_id   -- e-mail/nome que a fulfillment devolveu (145): última fonte
     LEFT JOIN rastreio_17t_registros g ON g.numero = p.tracking_number AND g.situacao_registro = 'aceito'
     LEFT JOIN LATERAL (SELECT cu.email, cu.nome, cu.produto, cu.plataforma FROM compras_upsell_downsell cu
-                        WHERE cu.transacao_id = p.transacao_id ORDER BY (nullif(cu.email, '') IS NULL), cu.criado_em LIMIT 1) c1 ON true
+                        WHERE cu.transacao_id = p.transacao_id ORDER BY (nullif(cu.email, '') IS NULL), cu.criado_em LIMIT 1) c1 ON true${VENDA_LATERAL}
    WHERE coalesce(p.order_created_at, dv.criado_em) >= $1::timestamptz
      AND p.status_interno <> 'cancelled'
      AND coalesce(p.tracking_number, '') <> ''
@@ -175,14 +197,14 @@ WITH b0 AS (
   SELECT p.transacao_id, p.order_number, coalesce(nullif(p.order_number, ''), p.transacao_id) AS pedido, coalesce(p.order_created_at, dv.criado_em, p.criado_em) AS data_pedido,
          coalesce(p.provedor, 'sem fulfillment') AS fulfillment, p.status_interno, p.endereco_entrega, p.total, p.currency, p.transferido_redrock_em,
          dv.criado_em AS criado_dv, dv.reembolsado_em, dv.chargeback_em,
-         coalesce(nullif(dv.email, ''), c1.email, nullif(cf.email, '')) AS email0, coalesce(nullif(dv.nome, ''), c1.nome, nullif(cf.nome, '')) AS nome0,
+         coalesce(nullif(dv.email, ''), c1.email, ve.email, nullif(cf.email, '')) AS email0, coalesce(nullif(dv.nome, ''), c1.nome, ve.nome, nullif(cf.nome, '')) AS nome0,
          coalesce(nullif(dv.produto, ''), c1.produto) AS produto_principal,
          coalesce(nullif(btrim(dv.plataforma), ''), nullif(btrim(c1.plataforma), '')) AS plataforma
     FROM rastreio_pedidos p
     LEFT JOIN disparos_pos_venda dv ON dv.transacao_id = p.transacao_id
     LEFT JOIN rastreio_cliente_fulfillment cf ON cf.transacao_id = p.transacao_id   -- e-mail/nome que a fulfillment devolveu (145): última fonte
     LEFT JOIN LATERAL (SELECT cu.email, cu.nome, cu.produto, cu.plataforma FROM compras_upsell_downsell cu
-                        WHERE cu.transacao_id = p.transacao_id ORDER BY (nullif(cu.email, '') IS NULL), cu.criado_em LIMIT 1) c1 ON true
+                        WHERE cu.transacao_id = p.transacao_id ORDER BY (nullif(cu.email, '') IS NULL), cu.criado_em LIMIT 1) c1 ON true${VENDA_LATERAL}
    WHERE coalesce(p.order_created_at, dv.criado_em, p.criado_em) >= $1::timestamptz
      AND p.status_interno NOT IN ('cancelled', 'delivered')
      AND coalesce(p.tracking_number, '') = ''
