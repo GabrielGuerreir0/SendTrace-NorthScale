@@ -85,7 +85,6 @@ export async function recarregar(forcar = false) {
 }
 
 const VARIANTE_KPI = { 'Já entregues': 'ok', 'Ainda em aberto': 'aberto', 'Reembolso, chargeback, devolução ou cancelamento': 'perdido' };
-const COR_GRUPO = { semrastreio: '#3A3F5C', logistica: '#8FA3F2', cliente: '#C2552C', devolucao: '#3A3F5C' };
 
 function desenharNumeros() {
   const caixa = raiz.querySelector('#mt-numeros'); caixa.replaceChildren(); const k = dados.numeros; caixa.className = 'sppl-kpis';
@@ -100,7 +99,7 @@ function desenharStatus() {
   const faixa = el('div', undefined, 'mt-faixa'); faixa.append(el('h4', 'Status no Monitoramento Logístico'), el('span', 'tratados / em aberto · clique num status para filtrar a tabela')); caixa.append(faixa);
   const grade = el('div', undefined, 'mt-grade');
   for (const g of ctx.estado.cfg.grupos.filter((x) => x.id !== 'ok')) {
-    const col = el('div', undefined, `mt-col g-${g.id}`); col.style.setProperty('--g-c', COR_GRUPO[g.id] ?? g.cor ?? '#3A3F5C'); col.append(el('div', g.nome, 'mt-col-t'));
+    const col = el('div', undefined, `mt-col g-${g.id}`); col.append(el('div', g.nome, 'mt-col-t'));
     for (const c of ctx.estado.cfg.classes.filter((x) => x.grupo === g.id)) {
       const d = dados.classes.find((x) => x.classe === c.chave); if (!d) continue;
       const b = el('button', undefined, 'mt-item'); b.type = 'button'; b.setAttribute('aria-pressed', String(filtro.classe === c.chave));

@@ -71,6 +71,15 @@ let paginasPermitidas = null;
  * Esconde do menu as páginas que o usuário não tem (o administrador tem todas) e leva para a primeira liberada se a aberta não é dele.
  * A API também recusa (403) quem chamar uma página sem acesso: isto aqui só evita mostrar botão que não abre.
  */
+/** Esconde o título de uma seção do menu quando nenhuma das abas dela está liberada para a pessoa. */
+function ocultarSecoesVazias() {
+  for (const sep of document.querySelectorAll('#menu .menu-separador')) {
+    let tem = false;
+    for (let e = sep.nextElementSibling; e && !e.classList.contains('menu-separador'); e = e.nextElementSibling) if (e.classList.contains('menu-item') && !e.hidden) tem = true;
+    sep.hidden = !tem;
+  }
+}
+
 export function aplicarAcessos(usuario) {
   // A Biblioteca de materiais é aberta a todo usuário logado (não depende de acesso marcado).
   paginasPermitidas = usuario?.admin ? null : new Set([...(usuario?.acessos ?? []).map((a) => a.pagina), 'biblioteca']);
@@ -79,6 +88,7 @@ export function aplicarAcessos(usuario) {
     $(`aba-btn-${nome}`).hidden = !liberada;
     if (!liberada) $(ABAS[nome]).hidden = true;
   }
+  ocultarSecoesVazias();
   let aviso = document.getElementById('sem-paginas-aviso');
   if (paginasPermitidas !== null && paginasPermitidas.size === 0) {
     if (!aviso) {

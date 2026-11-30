@@ -3393,3 +3393,11 @@ button.vg-emp-seg:hover { filter: brightness(1.12); }
 .btn-instalar[hidden] { display: none !important; }
 @keyframes instalar-pulso { 70% { box-shadow: 0 0 0 10px rgba(66, 96, 230, 0); } 100% { box-shadow: 0 0 0 0 rgba(66, 96, 230, 0); } }
 @media (prefers-reduced-motion: reduce) { .btn-instalar { animation: none; } }
+
+/* ── Menu lateral organizado em seções (Operação, Atendimento, Análise, Recursos) ── */
+.menu-nav { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; gap: 2px; scrollbar-width: thin; scrollbar-color: rgba(91, 200, 255, .25) transparent; }
+.menu-nav .menu-separador { margin: 16px 6px 4px; padding: 10px 4px 0; font-size: 9.5px; letter-spacing: .16em; color: #8fa0a3; border-top: 1px solid rgba(91, 200, 255, .14); }
+.menu-nav .menu-separador[hidden] { display: none; }
+.menu-nav .menu-item { padding: 8px 10px; }
+.menu-nav .menu-item:hover { background: rgba(91, 200, 255, .08); }
+body[data-menu="fechado"] .menu-nav .menu-separador { margin: 10px 8px 6px; padding: 0; height: 0; border-top: 1px solid rgba(91, 200, 255, .2); }

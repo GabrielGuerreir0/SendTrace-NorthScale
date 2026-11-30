@@ -139,15 +139,17 @@
       <span class="menu-rotulo">Visão Geral</span>
     </button>
 
-    <button class="menu-item" id="aba-btn-suporte" type="button"
-            aria-selected="false" title="Suporte IA">
+
+    <p class="menu-separador"><span class="menu-rotulo">Operação</span></p>
+
+    <button class="menu-item" id="aba-btn-rastreio" type="button"
+            aria-selected="false" title="Rastreio de Pedidos">
       <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor"
            stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 4.5h14v9.5H8.5L4.5 17.5v-3.5H3z"/>
-        <path d="M10 7.2l.85 1.75 1.9.3-1.4 1.35.35 1.9L10 11.6l-1.7.9.35-1.9-1.4-1.35 1.9-.3z"
-              fill="currentColor" stroke="none"/>
+        <path d="M3 6.2 L10 2.5 L17 6.2 L17 13.8 L10 17.5 L3 13.8 Z"/>
+        <path d="M3 6.2 L10 9.7 L17 6.2 M10 9.7 L10 17.5"/>
       </svg>
-      <span class="menu-rotulo">Suporte IA</span>
+      <span class="menu-rotulo">Rastreio de Pedidos</span>
     </button>
 
     <button class="menu-item" id="aba-btn-regua" type="button"
@@ -162,16 +164,6 @@
       <span class="menu-rotulo">Régua de pós-venda</span>
     </button>
 
-    <button class="menu-item" id="aba-btn-rastreio" type="button"
-            aria-selected="false" title="Rastreio de Pedidos">
-      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor"
-           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 6.2 L10 2.5 L17 6.2 L17 13.8 L10 17.5 L3 13.8 Z"/>
-        <path d="M3 6.2 L10 9.7 L17 6.2 M10 9.7 L10 17.5"/>
-      </svg>
-      <span class="menu-rotulo">Rastreio de Pedidos</span>
-    </button>
-
     <button class="menu-item" id="aba-btn-postmark" type="button"
             aria-selected="false" title="Postmark — saúde do envio de e-mail">
       <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor"
@@ -182,8 +174,19 @@
       <span class="menu-rotulo">Postmark</span>
     </button>
 
-    <!-- ── Central de E-mail IA: 4 abas a mais, mesma mecânica das duas de cima ── -->
-    <p class="menu-separador"><span class="menu-rotulo">Central de E-mail IA</span></p>
+
+    <p class="menu-separador"><span class="menu-rotulo">Atendimento</span></p>
+
+    <button class="menu-item" id="aba-btn-suporte" type="button"
+            aria-selected="false" title="Suporte IA">
+      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor"
+           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 4.5h14v9.5H8.5L4.5 17.5v-3.5H3z"/>
+        <path d="M10 7.2l.85 1.75 1.9.3-1.4 1.35.35 1.9L10 11.6l-1.7.9.35-1.9-1.4-1.35 1.9-.3z"
+              fill="currentColor" stroke="none"/>
+      </svg>
+      <span class="menu-rotulo">Suporte IA</span>
+    </button>
 
     <button class="menu-item" id="aba-btn-ticketsia" type="button"
             aria-selected="false" title="Tickets de Atendimento">
@@ -193,36 +196,6 @@
         <path d="M3 6.5l7 5 7-5"/>
       </svg>
       <span class="menu-rotulo">Tickets de Atendimento</span>
-    </button>
-
-    <button class="menu-item" id="aba-btn-detalhesia" type="button"
-            aria-selected="false" title="Mais Detalhes">
-      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor"
-           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 16.5V11M10 16.5V4.5M16 16.5V8.5"/>
-      </svg>
-      <span class="menu-rotulo">Mais Detalhes</span>
-    </button>
-
-    <button class="menu-item" id="aba-btn-chatia" type="button"
-            aria-selected="false" title="Chat com IA">
-      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor"
-           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 4.5h14v9H8.5L4.5 17v-3.5H3z"/>
-      </svg>
-      <span class="menu-rotulo">Chat com IA</span>
-    </button>
-
-    <button class="menu-item" id="aba-btn-galeriaia" type="button"
-            aria-selected="false" title="Galeria de Imagens">
-      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor"
-           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="3" width="6" height="6" rx="1"/>
-        <rect x="11" y="3" width="6" height="6" rx="1"/>
-        <rect x="3" y="11" width="6" height="6" rx="1"/>
-        <rect x="11" y="11" width="6" height="6" rx="1"/>
-      </svg>
-      <span class="menu-rotulo">Galeria de Imagens</span>
     </button>
 
     <button class="menu-item" id="aba-btn-suporteescalado" type="button"
@@ -246,6 +219,27 @@
       <span class="menu-rotulo">Suporte Humano</span>
     </button>
 
+    <button class="menu-item" id="aba-btn-chatia" type="button"
+            aria-selected="false" title="Chat com IA">
+      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor"
+           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 4.5h14v9H8.5L4.5 17v-3.5H3z"/>
+      </svg>
+      <span class="menu-rotulo">Chat com IA</span>
+    </button>
+
+    <button class="menu-item" id="aba-btn-detalhesia" type="button"
+            aria-selected="false" title="Mais Detalhes">
+      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor"
+           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 16.5V11M10 16.5V4.5M16 16.5V8.5"/>
+      </svg>
+      <span class="menu-rotulo">Mais Detalhes</span>
+    </button>
+
+
+    <p class="menu-separador"><span class="menu-rotulo">Análise</span></p>
+
     <button class="menu-item" id="aba-btn-relatorioia" type="button"
             aria-selected="false" title="Relatório de Métricas">
       <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor"
@@ -266,6 +260,21 @@
       <span class="menu-rotulo">Pesquisa de estorno</span>
     </button>
 
+
+    <p class="menu-separador"><span class="menu-rotulo">Recursos</span></p>
+
+    <button class="menu-item" id="aba-btn-galeriaia" type="button"
+            aria-selected="false" title="Galeria de Imagens">
+      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor"
+           stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="6" height="6" rx="1"/>
+        <rect x="11" y="3" width="6" height="6" rx="1"/>
+        <rect x="3" y="11" width="6" height="6" rx="1"/>
+        <rect x="11" y="11" width="6" height="6" rx="1"/>
+      </svg>
+      <span class="menu-rotulo">Galeria de Imagens</span>
+    </button>
+
     <button class="menu-item" id="aba-btn-biblioteca" type="button"
             aria-selected="false" title="Biblioteca de materiais">
       <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor"
@@ -275,6 +284,7 @@
       </svg>
       <span class="menu-rotulo">Biblioteca</span>
     </button>
+
   </nav>
 </aside>
 
