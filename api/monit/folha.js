@@ -16,9 +16,10 @@ export async function montarFolha(transacaoId) {
   const { rows: [p] } = await query(
     `SELECT p.transacao_id, coalesce(nullif(p.order_number, ''), p.transacao_id) AS pedido, p.status_interno, p.provedor, p.tracking_number, p.carrier_code, p.tracking_url, p.tracking_status,
             p.tracking, p.shipped_at, p.delivered_at, p.endereco_entrega, p.total, p.currency, p.criado_em AS cadastrado_em, p.order_created_at, p.transferido_redrock_em,
-            dv.nome, dv.email, dv.produto, dv.plataforma, dv.criado_em AS criado_dv, dv.reembolsado_em, dv.chargeback_em,
+            coalesce(nullif(dv.nome, ''), cf.nome) AS nome, coalesce(nullif(dv.email, ''), cf.email) AS email, dv.produto, dv.plataforma, dv.criado_em AS criado_dv, dv.reembolsado_em, dv.chargeback_em,
             g.numero AS numero_17t, g.ultimo_status, g.ultimo_substatus
        FROM rastreio_pedidos p LEFT JOIN disparos_pos_venda dv ON dv.transacao_id = p.transacao_id
+       LEFT JOIN rastreio_cliente_fulfillment cf ON cf.transacao_id = p.transacao_id
        LEFT JOIN rastreio_17t_registros g ON g.numero = p.tracking_number AND g.situacao_registro = 'aceito'
       WHERE p.transacao_id = $1`, [transacaoId]);
   if (!p) return null;

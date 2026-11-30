@@ -30,13 +30,14 @@ WITH base0 AS (
          p.status_interno, p.tracking_number, p.carrier_code, p.tracking_url, p.tracking_status, p.tracking, p.shipped_at,
          p.endereco_entrega, p.total, p.currency, p.transferido_redrock_em,
          dv.criado_em AS criado_dv, dv.reembolsado_em, dv.chargeback_em, dv.plataforma AS plataforma_dv,
-         coalesce(nullif(dv.email, ''), c1.email) AS email0, coalesce(nullif(dv.nome, ''), c1.nome) AS nome0,
+         coalesce(nullif(dv.email, ''), c1.email, nullif(cf.email, '')) AS email0, coalesce(nullif(dv.nome, ''), c1.nome, nullif(cf.nome, '')) AS nome0,
          coalesce(nullif(dv.produto, ''), c1.produto) AS produto_principal,
          coalesce(nullif(btrim(dv.plataforma), ''), nullif(btrim(c1.plataforma), '')) AS plataforma,
          g.numero AS numero_17t, g.ultimo_status, g.ultimo_substatus,
          coalesce(p.tracking_status ~* 'original sender|returned to sender' OR g.ultimo_substatus IN ('Exception_Returned', 'Exception_Returning'), false) AS devolvido
     FROM rastreio_pedidos p
     LEFT JOIN disparos_pos_venda dv ON dv.transacao_id = p.transacao_id
+    LEFT JOIN rastreio_cliente_fulfillment cf ON cf.transacao_id = p.transacao_id   -- e-mail/nome que a fulfillment devolveu (145): última fonte
     LEFT JOIN rastreio_17t_registros g ON g.numero = p.tracking_number AND g.situacao_registro = 'aceito'
     LEFT JOIN LATERAL (SELECT cu.email, cu.nome, cu.produto, cu.plataforma FROM compras_upsell_downsell cu
                         WHERE cu.transacao_id = p.transacao_id ORDER BY (nullif(cu.email, '') IS NULL), cu.criado_em LIMIT 1) c1 ON true
@@ -174,11 +175,12 @@ WITH b0 AS (
   SELECT p.transacao_id, p.order_number, coalesce(nullif(p.order_number, ''), p.transacao_id) AS pedido, coalesce(p.order_created_at, dv.criado_em, p.criado_em) AS data_pedido,
          coalesce(p.provedor, 'sem fulfillment') AS fulfillment, p.status_interno, p.endereco_entrega, p.total, p.currency, p.transferido_redrock_em,
          dv.criado_em AS criado_dv, dv.reembolsado_em, dv.chargeback_em,
-         coalesce(nullif(dv.email, ''), c1.email) AS email0, coalesce(nullif(dv.nome, ''), c1.nome) AS nome0,
+         coalesce(nullif(dv.email, ''), c1.email, nullif(cf.email, '')) AS email0, coalesce(nullif(dv.nome, ''), c1.nome, nullif(cf.nome, '')) AS nome0,
          coalesce(nullif(dv.produto, ''), c1.produto) AS produto_principal,
          coalesce(nullif(btrim(dv.plataforma), ''), nullif(btrim(c1.plataforma), '')) AS plataforma
     FROM rastreio_pedidos p
     LEFT JOIN disparos_pos_venda dv ON dv.transacao_id = p.transacao_id
+    LEFT JOIN rastreio_cliente_fulfillment cf ON cf.transacao_id = p.transacao_id   -- e-mail/nome que a fulfillment devolveu (145): última fonte
     LEFT JOIN LATERAL (SELECT cu.email, cu.nome, cu.produto, cu.plataforma FROM compras_upsell_downsell cu
                         WHERE cu.transacao_id = p.transacao_id ORDER BY (nullif(cu.email, '') IS NULL), cu.criado_em LIMIT 1) c1 ON true
    WHERE coalesce(p.order_created_at, dv.criado_em, p.criado_em) >= $1::timestamptz

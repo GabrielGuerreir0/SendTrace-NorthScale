@@ -18,6 +18,15 @@ test('sem rastreio: terceiro fallback de e-mail e nome (outro pedido com o mesmo
   assert.match(s, /coalesce\(b0\.email0, o\.email\) AS email/);
 });
 
+test('e-mail e nome do cliente: a fulfillment (rastreio_cliente_fulfillment) é a ÚLTIMA fonte, na classificação e no sem rastreio', () => {
+  for (const sql of [SQL_CLASSIFICAR, SQL_SEM_RASTREIO]) {
+    const s = norm(sql);
+    assert.match(s, /LEFT JOIN rastreio_cliente_fulfillment cf ON cf\.transacao_id = p\.transacao_id/);
+    assert.match(s, /coalesce\(nullif\(dv\.email, ''\), c1\.email, nullif\(cf\.email, ''\)\) AS email0/);
+    assert.match(s, /coalesce\(nullif\(dv\.nome, ''\), c1\.nome, nullif\(cf\.nome, ''\)\) AS nome0/);
+  }
+});
+
 test('classificação: qtd_rastreios lê também os retratos de rastreio_eventos', () => {
   assert.match(norm(SQL_CLASSIFICAR), /FROM rastreio_eventos ev/);
 });

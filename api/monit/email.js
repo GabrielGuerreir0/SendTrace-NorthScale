@@ -44,11 +44,11 @@ function validarTextos(assunto, texto, { exigir = true } = {}) {
 export async function carregarPedidos(ids) {
   const { rows } = await query(
     `SELECT p.transacao_id AS pedido_id, coalesce(nullif(p.order_number, ''), p.transacao_id) AS pedido,
-            coalesce(nullif(btrim(m.nome_cliente), ''), dv.nome) AS nome, coalesce(nullif(btrim(m.email_cliente), ''), dv.email) AS email,
+            coalesce(nullif(btrim(m.nome_cliente), ''), dv.nome, cf.nome) AS nome, coalesce(nullif(btrim(m.email_cliente), ''), dv.email, cf.email) AS email,
             coalesce(nullif(dv.produto, ''), m.produtos) AS produto_bruto, m.classe,
             coalesce(nullif(m.rastreio, ''), nullif(p.tracking_number, '')) AS rastreio, coalesce(nullif(m.link_rastreio, ''), nullif(p.tracking_url, '')) AS link_rastreio,
             coalesce(nullif(m.transportadora, ''), nullif(p.carrier_code, '')) AS transportadora, coalesce(nullif(m.endereco, ''), nullif(p.endereco_entrega, '')) AS endereco_entrega
-       FROM rastreio_pedidos p LEFT JOIN disparos_pos_venda dv ON dv.transacao_id = p.transacao_id LEFT JOIN monit_pedidos m ON m.transacao_id = p.transacao_id
+       FROM rastreio_pedidos p LEFT JOIN disparos_pos_venda dv ON dv.transacao_id = p.transacao_id LEFT JOIN rastreio_cliente_fulfillment cf ON cf.transacao_id = p.transacao_id LEFT JOIN monit_pedidos m ON m.transacao_id = p.transacao_id
       WHERE p.transacao_id = ANY($1::text[])`, [ids]);
   const por = new Map(rows.map((r) => [r.pedido_id, r]));
   return ids.map((id) => por.get(id)).filter(Boolean).map((r) => ({
