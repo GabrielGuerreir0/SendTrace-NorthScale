@@ -239,7 +239,7 @@ async function abrirNovoTicket() {
 }
 
 /* ═══════════════════════  Modelos de e-mail (PT para a equipe, EN para o cliente)  ═══════════════════════ */
-async function abrirModelos() {
+export async function abrirModelos() {
   const j = criarJanela('ativo-janela-modelos'); const corpo = j.refazer('Modelos de e-mail do Suporte Ativo', 'A equipe escreve em português; o cliente recebe o texto em inglês');
   const r = await api('/api/rastreio/sppl/ativo/modelos'); if (!r.ok) { corpo.append(el('p', erroDe(r, 'Não foi possível carregar os modelos.'), 'sppl-aviso')); j.abrir(); return; }
   const dados = r.dados; const aviso = el('p', '', 'cartao-sub'); aviso.setAttribute('role', 'status');

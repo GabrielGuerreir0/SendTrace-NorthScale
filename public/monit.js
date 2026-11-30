@@ -111,6 +111,100 @@ const CSS = `
 .mt-kpi.aberto b { color: #3A3F5C !important; }
 .mt-kpi.perdido { background: #FBEAE3 !important; border-color: color-mix(in srgb, #C2552C 35%, transparent) !important; }
 .mt-kpi.perdido b { color: #8F3A19 !important; }
+/* ═══ MONIT-SPPL no desenho do painel da Késsia: fundo azul-marinho, faixas azuis, cartões por grupo ═══ */
+#monit-raiz { color-scheme: dark; --tinta: #E9ECFF; --tinta-fraca: #AAB2E0; --borda: rgba(143, 163, 242, .28); --eixo: rgba(143, 163, 242, .5); --superficie: #121850; --superficie-2: #121850; --trilho: rgba(255, 255, 255, .14);
+  background: #0B1033; color: var(--tinta); border-radius: 24px; padding: 16px; }
+.mon-cabeca { display: grid; gap: 14px; margin: 0 0 18px; padding: 16px 22px 12px; border-radius: 20px; color: #fff; background: linear-gradient(90deg, #1D24B0, #2F3BD6); }
+.mon-cab-l1, .mon-cab-l2 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.mon-marca { display: flex; align-items: center; gap: 14px; }
+.mon-logo { height: 34px; width: auto; display: block; }
+.mon-marca .sep { width: 1px; height: 26px; background: rgba(255, 255, 255, .4); }
+.mon-marca .nome { font-size: 12px; font-weight: 700; letter-spacing: .16em; color: #E3E6FF; }
+.mon-cabeca .mon-lido { color: #C9CCFF; font-size: 11.5px; }
+.mon-cabeca .mon-abas { margin: 0; border: 0; gap: 4px; }
+.mon-cabeca .mon-abas button { color: #E3E6FF; font-weight: 600; padding: 8px 12px; border-bottom: 2px solid transparent; }
+.mon-cabeca .mon-abas button[aria-selected="true"] { color: #fff; border-bottom-color: #fff; }
+.mon-cabeca .sppl-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.mon-pilula { display: inline-flex; align-items: center; gap: 8px; background: #fff; color: #3A3F5C; border-radius: 999px; padding: 4px 6px 4px 14px; font-size: 12px; margin: 0; }
+.mon-pilula label, .mon-pilula span { color: #5B6078; font-size: 11.5px; }
+.mon-cabeca .mon-pilula, .mon-pilula label, .mon-pilula .campo { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 8px; margin: 0; }
+.mon-pilula input { background: #F1F2FA; color: #141633; border: 0; border-radius: 8px; padding: 3px 6px; font-size: 12px; }
+.mon-pilula .btn { background: none; border: 0; color: #1D24B0; font-weight: 700; padding: 4px 10px; }
+.mon-pilula .mon-seg { border: 0; background: transparent; }
+.mon-pilula .mon-seg button { background: transparent; color: #1D24B0; font-weight: 600; border: 0; border-radius: 999px; padding: 5px 10px; }
+.mon-pilula .mon-seg button[aria-pressed="true"] { background: #1D24B0; color: #fff; }
+
+.mon-resumo { display: grid; gap: 14px; margin: 0 0 18px; padding: 14px 16px 16px; border: 2px solid #8FA3F2; border-radius: 22px; background: #0E1442; box-shadow: 0 0 0 4px rgba(143, 163, 242, .12); }
+.mon-resumo h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; font-size: 18px; color: #fff; }
+.mon-resumo h3 span { font-size: 12.5px; font-weight: 400; color: #AAB2E0; }
+.mon-resumo .mon-grupos { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0; }
+@media (max-width: 1150px) { .mon-resumo .mon-grupos { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); } }
+.mon-grupo { position: relative; display: grid; align-content: start; min-height: 118px; padding: 14px 16px 12px; border: 0; border-radius: 16px; background: #3A3F5C; color: #fff; }
+.mon-grupo[data-g="logistica"] { background: #8FA3F2; color: #141A86; }
+.mon-grupo[data-g="cliente"] { background: #C2552C; }
+.mon-grupo[data-g="ok"] { background: #7FE3A0; color: #0E4A27; }
+.mon-grupo[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff; }
+.mon-grupo .mon-nome { margin: 0 0 6px; padding-right: 34px; text-transform: uppercase; letter-spacing: .06em; font-size: 11.5px; font-weight: 800; }
+.mon-grupo .mon-ico { position: absolute; top: 12px; right: 14px; width: 26px; height: 26px; opacity: .5; }
+.mon-grupo .mon-num { display: flex; align-items: baseline; gap: 8px; }
+.mon-grupo b { font-size: 34px; line-height: 1; font-weight: 800; }
+.mon-grupo .mon-pct { font-size: 12px; font-weight: 600; opacity: .85; }
+.mon-grupo small { color: inherit; opacity: .9; font-size: 12px; margin-top: 6px; }
+.mon-grupo .mon-pilha { background: rgba(255, 255, 255, .25); height: 6px; margin-top: 10px; }
+.mon-grupo .mon-pilha i { background: #fff !important; }
+.mon-grupo[data-g="logistica"] .mon-pilha, .mon-grupo[data-g="ok"] .mon-pilha { background: rgba(20, 26, 134, .18); }
+.mon-grupo[data-g="logistica"] .mon-pilha i, .mon-grupo[data-g="ok"] .mon-pilha i { background: #141A86 !important; }
+.mon-resumo .mon-avisos { display: grid; gap: 8px; margin: 0; max-width: 920px; }
+.mon-aviso { display: flex; align-items: center; gap: 12px; text-align: left; background: #fff; color: #3A3F5C; border: 0; border-radius: 12px; padding: 9px 14px; font-size: 12px; cursor: pointer; }
+.mon-aviso .tag { flex: none; font-size: 10px; font-weight: 800; letter-spacing: .06em; color: #8A8FA8; background: #EEF0F7; border-radius: 6px; padding: 2px 6px; }
+.mon-aviso b { flex: none; font-size: 18px; color: #141633; }
+.mon-aviso u { color: #1D24B0; }
+
+.mon-todo { margin: 0 0 18px; padding: 0; border: 0; background: none; }
+.mon-todo summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 14px 18px; border-radius: 20px 20px 0 0; background: linear-gradient(90deg, #1D24B0, #3B44D6); color: #fff; }
+.mon-todo:not([open]) summary { border-radius: 20px; }
+.mon-todo summary::-webkit-details-marker { display: none; }
+.mon-todo summary h3 { margin: 0; font-size: 17px; font-weight: 800; }
+.mon-todo summary span { color: #C9CCFF; font-size: 12px; }
+.mon-todo summary::after { content: "Recolher ⌃"; margin-left: auto; padding: 6px 14px; border-radius: 999px; background: rgba(255, 255, 255, .18); font-size: 12px; font-weight: 700; }
+.mon-todo:not([open]) summary::after { content: "Expandir ⌄"; }
+#mon-todo-corpo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 18px; background: #0E1442; border: 1px solid var(--borda); border-top: 0; border-radius: 0 0 20px 20px; }
+@media (max-width: 900px) { #mon-todo-corpo { grid-template-columns: 1fr; } }
+.mon-vg { --g-c: #3A3F5C; display: grid; align-content: start; gap: 2px; padding: 12px 14px; border: 1px solid rgba(143, 163, 242, .18); border-radius: 14px; background: rgba(255, 255, 255, .03); }
+.mon-vg-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 2px solid var(--g-c); }
+.mon-vg-h .mon-gtit { margin: 0; padding: 3px 14px; border-radius: 999px; background: var(--g-c); color: #fff; font-size: 12.5px; font-weight: 800; }
+.mon-vg[data-g="logistica"] .mon-gtit { color: #141A86; }
+.mon-vg[data-g="ok"] .mon-gtit { color: #0E4A27; }
+.mon-vg-h small { color: #AAB2E0; font-size: 12px; }
+
+.mon-secoes { display: grid; gap: 14px; margin: 0 0 18px; }
+.mon-faixa-grande { padding: 18px 22px; border-radius: 20px; background: linear-gradient(90deg, #1D24B0, #3B44D6); color: #fff; }
+.mon-faixa-grande h3 { margin: 0 0 4px; font-size: 26px; font-weight: 800; }
+.mon-faixa-grande p { margin: 0; max-width: 90ch; font-size: 13.5px; opacity: .92; }
+.mon-sec { --g-c: #3A3F5C; overflow: hidden; border-radius: 18px; background: color-mix(in srgb, var(--g-c) 22%, #0E1442); border: 1px solid color-mix(in srgb, var(--g-c) 55%, transparent); }
+.mon-sec-h { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--g-c); color: #fff; }
+.mon-sec-h h4 { margin: 0; font-size: 17px; }
+.mon-sec-h .cnt { padding: 2px 12px; border-radius: 999px; background: rgba(255, 255, 255, .22); font-weight: 800; font-size: 13px; }
+.mon-sec-h small { margin-left: auto; opacity: .9; font-size: 12px; }
+.mon-sec-h .mon-ico-h { width: 20px; height: 20px; }
+.mon-sec[data-g="logistica"] .mon-sec-h { color: #141A86; }
+.mon-sec[data-g="ok"] .mon-sec-h { color: #0E4A27; }
+.mon-sec-grade { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; }
+.mon-card { position: relative; flex: 1 1 190px; max-width: 270px; display: grid; gap: 4px; text-align: left; padding: 12px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; background: rgba(10, 14, 50, .55); color: #fff; cursor: pointer; }
+.mon-card:hover { background: rgba(10, 14, 50, .8); }
+.mon-card[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #fff; }
+.mon-card .ico { position: absolute; top: 12px; right: 12px; width: 18px; height: 18px; opacity: .45; }
+.mon-card .nm { padding-right: 24px; font-size: 13px; font-weight: 700; }
+.mon-card .num { font-size: 28px; font-weight: 800; line-height: 1.1; }
+.mon-card .pc { font-size: 11.5px; opacity: .75; }
+.mon-card .barra { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.mon-card .barra i { display: block; height: 100%; background: var(--g-c); }
+.mon-sec[data-g="semrastreio"] .mon-card .barra i, .mon-sec[data-g="devolucao"] .mon-card .barra i { background: #8FA3F2; }
+
+#mon-lista-topo { margin-top: 6px; padding: 14px 18px; border-radius: 20px 20px 0 0; background: linear-gradient(90deg, #1D24B0, #3B44D6); }
+#mon-lista-topo h3 { margin: 0 !important; font-size: 17px; font-weight: 800; color: #fff; }
+.mon-tabela thead th { background: #D4967A; color: #fff; }
+#mon-btn-xlsx { background: #7FE3A0; color: #0E4A27; border: 0; font-weight: 800; }
 html.mon-so-leitura [data-operar] { display: none !important; }   /* quem só visualiza não vê os botões de gravar (o servidor também recusa) */
 .mon-ficha dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 0 0 12px; font-size: 13px; }
 .mon-ficha dt { color: var(--tinta-fraca); }
@@ -149,13 +243,12 @@ function parametros({ lista = true, extra = {} } = {}) {
 async function carregarEstado() { const r = await api(`${BASE}/estado`); if (r.ok) { estado.leitura = r.dados; desenharLido(); } }
 function desenharLido() {
   const a = raiz?.querySelector('#mon-lido'); if (!a) return;
-  a.replaceChildren(el('span', 'SendTrace + 17Track · dados lidos em '), el('b', estado.leitura?.lido_em ? hora(estado.leitura.lido_em) : '— (ainda não calculado)'));
-  if (estado.leitura?.erro) a.append(selo('falha na última leitura', 'alto'));
+  a.replaceChildren(); if (estado.leitura?.erro) a.append(selo('falha na última leitura', 'alto'));
 }
 
 async function carregarResumo() {
   const r = await api(`${BASE}/resumo?${parametros({ lista: false })}`);
-  if (r.ok) { estado.resumo = r.dados; if (r.dados.lido_em) estado.leitura = { ...(estado.leitura ?? {}), lido_em: r.dados.lido_em }; desenharLido(); desenharBlocos(); desenharVisaoTodo(); modulos.indicadores?.recarregar?.(); }
+  if (r.ok) { estado.resumo = r.dados; if (r.dados.lido_em) estado.leitura = { ...(estado.leitura ?? {}), lido_em: r.dados.lido_em }; desenharLido(); desenharBlocos(); desenharVisaoTodo(); desenharSecoes(); modulos.indicadores?.recarregar?.(); }
   else mensagem(msgEl, r.dados?.detail ?? 'Não foi possível carregar o resumo.', true);
 }
 
@@ -186,7 +279,7 @@ async function atualizarAgora() {
 
 function filtrarPor({ grupo = '', classe = '', multi = false }, extra = {}) {
   Object.assign(estado.lista, { grupo, classe, causa: '', multi, pagina: 1 }, extra); estado.selecionados.clear();
-  sincronizarCampos(); desenharBlocos(); carregarLista(); if ('plataforma' in extra || 'fulfillment' in extra) carregarResumo();
+  sincronizarCampos(); desenharBlocos(); desenharSecoes(); carregarLista(); if ('plataforma' in extra || 'fulfillment' in extra) carregarResumo();
   raiz.querySelector('#mon-lista-topo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -194,35 +287,71 @@ function desenharBlocos() {
   const r = estado.resumo; const caixa = raiz.querySelector('#mon-grupos'); caixa.replaceChildren(); if (!r) return;
   for (const g of estado.cfg.grupos) {
     const total = r.por_grupo[g.id] ?? 0;
-    const b = el('button', undefined, 'mon-grupo'); b.type = 'button'; b.setAttribute('aria-pressed', String(estado.lista.grupo === g.id && !estado.lista.classe)); b.title = g.oQueE;
-    const nome = el('div', undefined, 'mon-nome'); nome.append(el('span', g.nome), el('span', pct(total, r.total)));
-    b.append(nome, el('b', n(total)), el('small', g.dica));
+    const b = el('button', undefined, 'mon-grupo'); b.type = 'button'; b.dataset.g = g.id; b.setAttribute('aria-pressed', String(estado.lista.grupo === g.id && !estado.lista.classe)); b.title = g.oQueE;
+    const num = el('div', undefined, 'mon-num'); num.append(el('b', n(total)), el('span', `${pct(total, r.total)} do total`, 'mon-pct'));
+    b.append(icone(g.id), el('div', g.nome, 'mon-nome'), num, el('small', g.dica));
     const pilha = el('div', undefined, 'mon-pilha');
-    for (const c of estado.cfg.classes.filter((x) => x.grupo === g.id)) { const v = r.por_classe[c.chave] ?? 0; if (!v) continue; const seg = el('i'); seg.style.width = `${(100 * v / (total || 1))}%`; seg.style.background = g.cor; seg.style.opacity = String(0.45 + 0.55 * (v / (total || 1))); seg.title = `${c.nome}: ${n(v)}`; pilha.append(seg); }
+    for (const c of estado.cfg.classes.filter((x) => x.grupo === g.id)) {
+      const v = r.por_classe[c.chave] ?? 0; if (!v) continue;
+      const seg = el('i'); seg.style.width = `${(100 * v / (total || 1))}%`; seg.style.opacity = String(0.45 + 0.55 * (v / (total || 1))); seg.title = `${c.nome}: ${n(v)}`; pilha.append(seg);
+    }
     b.append(pilha);
     b.addEventListener('click', () => filtrarPor(estado.lista.grupo === g.id && !estado.lista.classe ? {} : { grupo: g.id }));
     caixa.append(b);
   }
   const av = raiz.querySelector('#mon-avisos'); av.replaceChildren();
-  if (r.verificar) { const b = el('button', `Atenção · A verificar com o dev: ${n(r.verificar)} pedido(s) não encontrados em nenhuma fulfillment (possível falha de ligação no SendTrace)`, 'mon-aviso'); b.type = 'button'; b.addEventListener('click', () => filtrarPor({ grupo: 'semrastreio', classe: 'nao_encontrado' })); av.append(b); }
-  if (r.multi_rastreios) { const b = el('button', `${n(r.multi_rastreios)} pedido(s) com mais de um rastreio (possível envio duplicado ou reenvio)`, 'mon-aviso'); b.type = 'button'; b.addEventListener('click', () => filtrarPor({ multi: true })); av.append(b); }
+  if (r.verificar) {
+    const b = el('button', undefined, 'mon-aviso'); b.type = 'button';
+    b.append(el('span', 'Atenção', 'tag'), el('b', n(r.verificar)), el('span', 'dos pedidos de Sem rastreio são "Não encontrado na fulfillment": vendas aprovadas que o SendTrace não ligou a nenhuma fulfillment. Pode ser falha de ligação, não falta de envio; o dev está conferindo. Clique para ver a lista.'));
+    b.addEventListener('click', () => filtrarPor({ grupo: 'semrastreio', classe: 'nao_encontrado' })); av.append(b);
+  }
+  if (r.multi_rastreios) {
+    const b = el('button', undefined, 'mon-aviso'); b.type = 'button';
+    b.append(el('span', `${n(r.multi_rastreios)} pedidos têm mais de um código de rastreio (possível envio duplicado ou reenvio). `), el('u', 'Ver esses pedidos'));
+    b.addEventListener('click', () => filtrarPor({ multi: true })); av.append(b);
+  }
 }
 
 function desenharVisaoTodo() {
   const r = estado.resumo; const caixa = raiz.querySelector('#mon-todo-corpo'); caixa.replaceChildren(); if (!r) return;
+  const tot = raiz.querySelector('#mon-todo-total'); if (tot) tot.textContent = n(r.total);
   const maximo = Math.max(1, ...Object.values(r.por_classe));
   for (const g of estado.cfg.grupos) {
     const classes = estado.cfg.classes.filter((c) => c.grupo === g.id && (r.por_classe[c.chave] ?? 0) > 0); if (!classes.length) continue;
-    caixa.append(el('div', g.nome, 'mon-gtit'));
+    const sec = el('div', undefined, 'mon-vg'); sec.dataset.g = g.id; sec.style.setProperty('--g-c', COR_GRUPO[g.id] ?? g.cor);
+    const cab = el('div', undefined, 'mon-vg-h'); cab.append(el('span', g.nome, 'mon-gtit'), el('small', `${n(r.por_grupo[g.id] ?? 0)} pedidos · ${pct(r.por_grupo[g.id] ?? 0, r.total)} do total`)); sec.append(cab);
     for (const c of classes) {
       const v = r.por_classe[c.chave]; const b = el('button', undefined, 'mon-barra'); b.type = 'button'; b.title = c.comoTratar;
-      const tr = el('span', undefined, 'mon-trilho'); const i = el('i'); i.style.width = `${(100 * v / maximo)}%`; i.style.background = g.cor; tr.append(i);
+      const tr = el('span', undefined, 'mon-trilho'); const i = el('i'); i.style.width = `${(100 * v / maximo)}%`; i.style.background = COR_BARRA[g.id] ?? g.cor; tr.append(i);
       b.append(el('span', c.nome), tr, el('span', `${n(v)} · ${pct(v, r.total)}`));
       b.addEventListener('click', () => filtrarPor({ grupo: g.id, classe: c.chave }));
-      caixa.append(b);
+      sec.append(b);
     }
+    caixa.append(sec);
   }
   if (!caixa.childNodes.length) caixa.append(el('p', 'Nenhum pedido com estes filtros.', 'mon-vazio'));
+}
+
+/** Blocos por grupo, com um cartão por classe (tratados/pedidos, % do grupo): clicar abre a lista daquele motivo. */
+function desenharSecoes() {
+  const r = estado.resumo; const caixa = raiz.querySelector('#mon-secoes'); caixa.replaceChildren(); if (!r) return;
+  const faixa = el('div', undefined, 'mon-faixa-grande');
+  faixa.append(el('h3', 'Monitoramento Logístico'), el('p', 'Cada pedido em aberto, classificado pelo motivo. Quem tem código de rastreio é classificado pelo que a transportadora escreveu no último evento importante; quem ainda não tem, pela situação na fulfillment (dentro do prazo, atrasado ou não encontrado). Clique num bloco ou card para listar os pedidos daquele motivo e baixar a planilha em Excel, por exemplo para mandar o e-mail padrão de endereço para todos de uma vez.'));
+  caixa.append(faixa);
+  for (const g of estado.cfg.grupos) {
+    const total = r.por_grupo[g.id] ?? 0;
+    const sec = el('section', undefined, 'mon-sec'); sec.dataset.g = g.id; sec.style.setProperty('--g-c', COR_GRUPO[g.id] ?? g.cor);
+    const h = el('div', undefined, 'mon-sec-h'); h.append(icone(g.id, 'mon-ico-h'), el('h4', g.nome), el('span', n(total), 'cnt'), el('small', g.dica)); sec.append(h);
+    const grade = el('div', undefined, 'mon-sec-grade');
+    for (const c of estado.cfg.classes.filter((x) => x.grupo === g.id)) {
+      const v = r.por_classe[c.chave] ?? 0;
+      const card = el('button', undefined, 'mon-card'); card.type = 'button'; card.title = c.comoTratar; card.setAttribute('aria-pressed', String(estado.lista.classe === c.chave));
+      const barra = el('span', undefined, 'barra'); const i = el('i'); i.style.width = `${total ? 100 * v / total : 0}%`; barra.append(i);
+      card.append(icone(g.id, 'ico'), el('span', c.nome, 'nm'), el('span', n(v), 'num'), el('span', `${pct(v, total)} do grupo`, 'pc'), barra);
+      card.addEventListener('click', () => filtrarPor({ grupo: g.id, classe: c.chave })); grade.append(card);
+    }
+    sec.append(grade); caixa.append(sec);
+  }
 }
 
 /* ───────────────────────────────  tabela  ─────────────────────────────── */
@@ -397,9 +526,13 @@ function montarFiltrosLista() {
 function montarClassificacao(pai) {
   const avisos = el('div', undefined, 'mon-avisos'); avisos.id = 'mon-avisos';
   const grupos = el('div', undefined, 'mon-grupos'); grupos.id = 'mon-grupos'; grupos.setAttribute('role', 'group'); grupos.setAttribute('aria-label', 'Resumo por grupo');
-  const todo = el('details', undefined, 'mon-todo'); todo.open = true; todo.append(el('summary', 'Visão do todo (clique numa barra para abrir a lista da classe)')); const tc = el('div'); tc.id = 'mon-todo-corpo'; todo.append(tc);
+  const resumo = el('section', undefined, 'mon-resumo'); const rh = el('h3', 'Resumo por grupo'); rh.append(el('span', 'Total de pedidos em cada grupo e quanto representa do todo')); resumo.append(rh, grupos, avisos);
+  const todo = el('details', undefined, 'mon-todo'); todo.open = true;
+  const sm = el('summary'); const sh = el('h3'); const tt = el('b', '—'); tt.id = 'mon-todo-total'; sh.append('Visão do todo · ', tt, ' pedidos em aberto');
+  sm.append(sh, el('span', 'Cada barra é um status, agrupado pelo seu grupo. Clique numa barra para ver os pedidos.')); todo.append(sm); const tc = el('div'); tc.id = 'mon-todo-corpo'; todo.append(tc);
+  const secoes = el('div', undefined, 'mon-secoes'); secoes.id = 'mon-secoes';
   const ind = el('div'); ind.id = 'mon-indicadores';
-  pai.append(avisos, grupos, todo, ind);
+  pai.append(resumo, todo, ind, secoes);
 
   const topo = el('div'); topo.id = 'mon-lista-topo'; const h = el('h3', 'Todos os pedidos em aberto'); h.id = 'mon-lista-titulo'; h.style.margin = '6px 0'; topo.append(h); pai.append(topo, montarFiltrosLista());
   const barra = el('div', undefined, 'sppl-acoes'); barra.id = 'mon-barra-sel';
@@ -435,15 +568,30 @@ async function abrirAba(nome) {
   modulos[nome]?.abrir?.();
 }
 
+const COR_GRUPO = { semrastreio: '#3A3F5C', logistica: '#8FA3F2', cliente: '#C2552C', devolucao: '#3A3F5C', ok: '#7FE3A0' };
+const COR_BARRA = { semrastreio: '#6D75E0', logistica: '#8FA3F2', cliente: '#C2552C', devolucao: '#9AA0B8', ok: '#7FE3A0' };
+const ICONES = { semrastreio: ['M21 8l-9-5-9 5v8l9 5 9-5V8z', 'M3 8l9 5 9-5', 'M12 13v8'], logistica: ['M1 6h13v10H1z', 'M14 9h5l3 3v4h-8z'], cliente: ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'],
+  devolucao: ['M9 14L4 9l5-5', 'M4 9h10a6 6 0 0 1 0 12h-3'], ok: ['M8 12l3 3 5-6'] };
+const CIRCULOS = { cliente: [[12, 7, 4]], logistica: [[6, 18, 2], [18, 18, 2]], ok: [[12, 12, 10]] };
+/** Ícone de linha do grupo (SVG montado por DOM, sem innerHTML). */
+function icone(id, classe = 'mon-ico') {
+  const ns = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', classe); svg.setAttribute('aria-hidden', 'true');
+  const base = (e) => { e.setAttribute('fill', 'none'); e.setAttribute('stroke', 'currentColor'); e.setAttribute('stroke-width', '1.8'); e.setAttribute('stroke-linecap', 'round'); e.setAttribute('stroke-linejoin', 'round'); svg.append(e); };
+  for (const d of ICONES[id] ?? []) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); base(p); }
+  for (const [cx, cy, r] of CIRCULOS[id] ?? []) { const c = document.createElementNS(ns, 'circle'); c.setAttribute('cx', cx); c.setAttribute('cy', cy); c.setAttribute('r', r); base(c); }
+  return svg;
+}
+/** Marca do cabeçalho: logotipo NorthScale (branco) + nome do painel. */
+function marcaNorthScale() {
+  const m = el('div', undefined, 'mon-marca'); const img = document.createElement('img'); img.src = 'src/logo_northscale_branco.png'; img.alt = 'NorthScale'; img.className = 'mon-logo';
+  m.append(img, el('span', undefined, 'sep'), el('span', 'MONIT - SPPL', 'nome')); return m;
+}
+
 function montar() {
   raiz = document.getElementById('monit-raiz'); raiz.replaceChildren();
   const soLeitura = estado.cfg?.pode_operar === false; document.documentElement.classList.toggle('mon-so-leitura', soLeitura);
   if (soLeitura) raiz.append(el('p', 'Você só pode visualizar este painel. Para registrar tratativas ou enviar e-mails, peça ao administrador o acesso "MONIT-SPPL: registrar tratativas e enviar e-mails".', 'cartao-sub'));
   if (!document.getElementById('monit-css')) { const s = document.createElement('style'); s.id = 'monit-css'; s.textContent = CSS; document.head.append(s); }
-  const cab = el('header', undefined, 'cartao-cabeca'); const quem = el('div');
-  quem.append(el('h2', 'MONIT-SPPL · Monitoramento Logístico'), el('p', 'Em que situação cada pedido físico está, quem deve agir (logística, cliente, devolução) e quais precisam de contato com o cliente. Lê o rastreio da transportadora (17Track) e classifica os pedidos em aberto.', 'cartao-sub'));
-  cab.append(quem); raiz.append(cab);
-
   const topo = el('div', undefined, 'mon-topo'); const fil = el('div', undefined, 'sppl-filtros');
   const d = campoTexto('Criados a partir de', { tipo: 'date', valor: estado.filtros.desde }); d.input.id = 'mon-f-desde'; d.input.min = '2025-01-01';
   d.input.addEventListener('change', () => { if (!d.input.value) return; estado.filtros.desde = d.input.value; estado.lista.pagina = 1; estado.selecionados.clear(); carregarTudo(); modulos[estado.aba]?.recarregar?.(); });
@@ -454,15 +602,15 @@ function montar() {
   for (const [v, t] of opc) { const b = el('button', t); b.type = 'button'; b.dataset.v = v; b.addEventListener('click', () => { estado.filtros.reemb = v; estado.lista.pagina = 1; estado.selecionados.clear(); pintar(); carregarTudo(); modulos[estado.aba]?.recarregar?.(); }); seg.append(b); }
   pintar();
   const lReemb = el('label', undefined, 'campo'); lReemb.append(el('span', 'Pedidos'), seg);
-  fil.append(d.rotulo, bTodas, lReemb);
+  const p1 = el('div', undefined, 'mon-pilula'); p1.append(d.rotulo, bTodas); lReemb.classList.add('mon-pilula'); fil.append(p1, lReemb);
+  // O SendTrace já lê em tempo real: não há botão "Atualizar dados" nem carimbo de leitura (só aparece um aviso se a última leitura falhar).
   const lido = el('div', undefined, 'mon-lido'); const ld = el('div'); ld.id = 'mon-lido'; lido.append(ld);
-  const at = el('button', 'Atualizar dados', 'btn btn-forte'); at.type = 'button'; at.id = 'mon-atualizar'; at.addEventListener('click', atualizarAgora); lido.append(at);
   msgEl = el('span', '', 'cartao-sub'); msgEl.setAttribute('role', 'status'); lido.append(msgEl);
-  topo.append(fil, lido); raiz.append(topo);
 
   const abas = el('div', undefined, 'mon-abas'); abas.setAttribute('role', 'tablist');
   for (const [k, t] of [['classificacao', 'Monitoramento Logístico'], ['prazos', 'Prazos'], ['tratativas', 'Suporte Ativo']]) { const b = el('button', t); b.type = 'button'; b.dataset.aba = k; b.setAttribute('role', 'tab'); b.addEventListener('click', () => abrirAba(k)); abas.append(b); }
-  raiz.append(abas);
+  const cabeca = el('header', undefined, 'mon-cabeca'); const l1 = el('div', undefined, 'mon-cab-l1'); const l2 = el('div', undefined, 'mon-cab-l2');
+  l1.append(marcaNorthScale(), lido); l2.append(abas, fil); cabeca.append(l1, l2); raiz.append(cabeca);
   for (const k of ['classificacao', 'tratativas', 'prazos']) { const p = el('div', undefined, 'mon-painel'); p.dataset.aba = k; p.hidden = k !== 'classificacao'; raiz.append(p); }
   montarClassificacao(raiz.querySelector('.mon-painel[data-aba=classificacao]'));
   abas.firstChild.setAttribute('aria-selected', 'true');

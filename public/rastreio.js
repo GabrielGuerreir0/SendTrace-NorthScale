@@ -1375,6 +1375,7 @@ for (const nome of Object.keys(SUBABAS_PROVEDOR)) {
  */
 const ABAS_RASTREIO = ['fulfillments', 'sppl', 'monitor', 'ativo', 'monit'];
 function mudarAbaRastreio(nome) {
+  if (nome === 'monitor' || nome === 'ativo') nome = 'monit';   // abas antigas (14/10) saíram: o Monitoramento Logístico e o Suporte Ativo vivem dentro do MONIT-SPPL
   if (!ABAS_RASTREIO.includes(nome)) nome = 'fulfillments';
   for (const chave of ABAS_RASTREIO) {
     $(`rst-aba-btn-${chave}`)?.setAttribute('aria-selected', String(chave === nome));

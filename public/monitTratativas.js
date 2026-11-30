@@ -123,11 +123,7 @@ function parametrosLista(extra = {}) {
 async function carregarLista() {
   const caixa = raiz.querySelector('#mt-tratar'); caixa.replaceChildren();
   const bMod = el('button', 'Modelos de e-mail', 'mt-modelos'); bMod.type = 'button'; bMod.dataset.operar = '1'; bMod.title = 'Cadastre e ajuste os e-mails padrão (a biblioteca é a mesma do Suporte Ativo).';
-  bMod.addEventListener('click', () => {
-    document.getElementById('rst-aba-btn-ativo')?.click();   // o módulo do Suporte Ativo carrega ao abrir a aba; espera o botão do editor aparecer
-    let tentativas = 0;
-    const espera = setInterval(() => { const b = document.getElementById('ativo-btn-modelos'); if (b || ++tentativas > 20) { clearInterval(espera); b?.click(); } }, 150);
-  });
+  bMod.addEventListener('click', () => { import('./spplAtivo.js').then((m) => m.abrirModelos()).catch(() => mensagem(msg, 'Não foi possível abrir os modelos de e-mail.', true)); });
   const faixa = el('div', undefined, 'mt-faixa mt-faixa--lista');
   faixa.append(el('h4', 'Pedidos para tratar'), bMod, el('span', 'Selecione os pedidos, prepare o e-mail padrão e marque como enviados. Pedidos sem rastreio: escolha o status no quadro acima.')); caixa.append(faixa);
   const f = el('div', undefined, 'sppl-filtros mt-filtros');
