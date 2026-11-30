@@ -30,16 +30,16 @@ const QTD = (c) => `coalesce((regexp_match(${c}, '([0-9]+)[[:space:]]*bottles?',
 const SEM_VIA_DIRETA = "coalesce(nullif(dv.email, ''), c1.email) IS NULL";
 const VENDA_LATERAL = `
     LEFT JOIN LATERAL (
-      SELECT x.email, x.nome FROM (
-        SELECT nullif(d.email, '') AS email, nullif(d.nome, '') AS nome, 1 AS o FROM rastreio_fullstack_origem og JOIN disparos_pos_venda d ON d.transacao_id = og.pedido_ref
+      SELECT x.email, x.nome, x.produto FROM (
+        SELECT nullif(d.email, '') AS email, nullif(d.nome, '') AS nome, nullif(d.produto, '') AS produto, 1 AS o FROM rastreio_fullstack_origem og JOIN disparos_pos_venda d ON d.transacao_id = og.pedido_ref
          WHERE og.transacao_id = p.transacao_id AND ${SEM_VIA_DIRETA}
-        UNION ALL SELECT nullif(c2.email, ''), nullif(c2.nome, ''), 2 FROM rastreio_fullstack_origem og JOIN compras_upsell_downsell c2 ON c2.transacao_id = og.pedido_ref
+        UNION ALL SELECT nullif(c2.email, ''), nullif(c2.nome, ''), nullif(c2.produto, ''), 2 FROM rastreio_fullstack_origem og JOIN compras_upsell_downsell c2 ON c2.transacao_id = og.pedido_ref
          WHERE og.transacao_id = p.transacao_id AND ${SEM_VIA_DIRETA}
-        UNION ALL SELECT nullif(e.email, ''), NULL, 3 FROM eventos_plataforma e WHERE e.id_rastreio = p.order_number AND p.order_number <> '' AND ${SEM_VIA_DIRETA}
-        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), 4 FROM disparos_pos_venda d WHERE d.id_rastreio = p.order_number AND p.order_number <> '' AND ${SEM_VIA_DIRETA}
-        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), 5 FROM disparos_pos_venda d WHERE p.order_number LIKE '%-RS' AND d.transacao_id = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
-        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), 6 FROM disparos_pos_venda d WHERE p.order_number LIKE '%-RS' AND d.id_rastreio = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
-        UNION ALL SELECT nullif(e.email, ''), NULL, 7 FROM eventos_plataforma e WHERE p.order_number LIKE '%-RS' AND e.id_rastreio = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(e.email, ''), NULL, nullif(e.produto, ''), 3 FROM eventos_plataforma e WHERE e.id_rastreio = p.order_number AND p.order_number <> '' AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), nullif(d.produto, ''), 4 FROM disparos_pos_venda d WHERE d.id_rastreio = p.order_number AND p.order_number <> '' AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), nullif(d.produto, ''), 5 FROM disparos_pos_venda d WHERE p.order_number LIKE '%-RS' AND d.transacao_id = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), nullif(d.produto, ''), 6 FROM disparos_pos_venda d WHERE p.order_number LIKE '%-RS' AND d.id_rastreio = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(e.email, ''), NULL, nullif(e.produto, ''), 7 FROM eventos_plataforma e WHERE p.order_number LIKE '%-RS' AND e.id_rastreio = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
       ) x WHERE x.email IS NOT NULL ORDER BY x.o LIMIT 1
     ) ve ON true`;
 
@@ -53,7 +53,7 @@ WITH base0 AS (
          p.endereco_entrega, p.total, p.currency, p.transferido_redrock_em,
          dv.criado_em AS criado_dv, dv.reembolsado_em, dv.chargeback_em, dv.plataforma AS plataforma_dv,
          coalesce(nullif(dv.email, ''), c1.email, ve.email, nullif(cf.email, '')) AS email0, coalesce(nullif(dv.nome, ''), c1.nome, ve.nome, nullif(cf.nome, '')) AS nome0,
-         coalesce(nullif(dv.produto, ''), c1.produto) AS produto_principal,
+         coalesce(nullif(dv.produto, ''), c1.produto, ve.produto, nullif(cf.produto, '')) AS produto_principal,
          coalesce(nullif(btrim(dv.plataforma), ''), nullif(btrim(c1.plataforma), '')) AS plataforma,
          g.numero AS numero_17t, g.ultimo_status, g.ultimo_substatus,
          coalesce(p.tracking_status ~* 'original sender|returned to sender' OR g.ultimo_substatus IN ('Exception_Returned', 'Exception_Returning'), false) AS devolvido
@@ -198,7 +198,7 @@ WITH b0 AS (
          coalesce(p.provedor, 'sem fulfillment') AS fulfillment, p.status_interno, p.endereco_entrega, p.total, p.currency, p.transferido_redrock_em,
          dv.criado_em AS criado_dv, dv.reembolsado_em, dv.chargeback_em,
          coalesce(nullif(dv.email, ''), c1.email, ve.email, nullif(cf.email, '')) AS email0, coalesce(nullif(dv.nome, ''), c1.nome, ve.nome, nullif(cf.nome, '')) AS nome0,
-         coalesce(nullif(dv.produto, ''), c1.produto) AS produto_principal,
+         coalesce(nullif(dv.produto, ''), c1.produto, ve.produto, nullif(cf.produto, '')) AS produto_principal,
          coalesce(nullif(btrim(dv.plataforma), ''), nullif(btrim(c1.plataforma), '')) AS plataforma
     FROM rastreio_pedidos p
     LEFT JOIN disparos_pos_venda dv ON dv.transacao_id = p.transacao_id
