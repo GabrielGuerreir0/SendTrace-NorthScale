@@ -22,25 +22,31 @@ const EV_CB = `('chargeback', 'sale.chargeback')`;
 const QTD = (c) => `coalesce((regexp_match(${c}, '([0-9]+)[[:space:]]*bottles?', 'i'))[1], (regexp_match(${c}, '^[[:space:]]*([0-9]+)'))[1], '1')::int`;
 
 /**
- * VENDA do pedido quando a fulfillment usa OUTRO identificador (FullStack/JetPack/Tauk/Logicall…): o e-mail está na venda, mas o `transacao_id` do rastreio não é o da venda.
- * Só roda para quem ainda está sem e-mail pela via direta (dv/c1). Ordem de confiança: 1-2 pedido de ORIGEM (rastreio_fullstack_origem → front ou upsell/downsell),
- * 3 evento da plataforma pelo número WP-… (eventos_plataforma.id_rastreio), 4 venda cujo id_rastreio é o número, 5-7 REENVIO (número termina em -RS): a venda do pedido ORIGINAL.
+ * VENDA do pedido quando a fulfillment usa OUTRO identificador (FullStack/JetPack/Tauk/Logicall…): e-mail, nome, produto e PLATAFORMA estão na venda, mas o `transacao_id` do rastreio
+ * não é o da venda. Só roda para quem ainda está sem e-mail pela via direta (dv/c1). Ordem de confiança: 1-2 pedido de ORIGEM (rastreio_fullstack_origem → front ou upsell/downsell),
+ * 3 evento da plataforma pelo número WP-… (eventos_plataforma.id_rastreio), 4 venda cujo id_rastreio é o número, 5-7 REENVIO (número termina em -RS): a venda do pedido ORIGINAL,
+ * 8 call center Tauk (número "Tsol…" = 'Tsol' + tauk_vendas.chave: produto e plataforma), 9 Digistore24 pelo dash (session_id = número: e-mail, produto), 10 BuyGoods pelo evento
+ * ('BG-' + id base), 11 só a PLATAFORMA pelo prefixo do número (BG-… é BuyGoods) quando não há venda nenhuma (a BuyGoods parou de chegar ao SendTrace em 19/10).
  * Os índices por id_rastreio são da migração 146.
  */
 const SEM_VIA_DIRETA = "coalesce(nullif(dv.email, ''), c1.email) IS NULL";
 const VENDA_LATERAL = `
     LEFT JOIN LATERAL (
-      SELECT x.email, x.nome, x.produto FROM (
-        SELECT nullif(d.email, '') AS email, nullif(d.nome, '') AS nome, nullif(d.produto, '') AS produto, 1 AS o FROM rastreio_fullstack_origem og JOIN disparos_pos_venda d ON d.transacao_id = og.pedido_ref
+      SELECT x.email, x.nome, x.produto, x.plataforma FROM (
+        SELECT nullif(d.email, '') AS email, nullif(d.nome, '') AS nome, nullif(d.produto, '') AS produto, nullif(btrim(d.plataforma), '') AS plataforma, 1 AS o FROM rastreio_fullstack_origem og JOIN disparos_pos_venda d ON d.transacao_id = og.pedido_ref
          WHERE og.transacao_id = p.transacao_id AND ${SEM_VIA_DIRETA}
-        UNION ALL SELECT nullif(c2.email, ''), nullif(c2.nome, ''), nullif(c2.produto, ''), 2 FROM rastreio_fullstack_origem og JOIN compras_upsell_downsell c2 ON c2.transacao_id = og.pedido_ref
+        UNION ALL SELECT nullif(c2.email, ''), nullif(c2.nome, ''), nullif(c2.produto, ''), nullif(btrim(c2.plataforma), ''), 2 FROM rastreio_fullstack_origem og JOIN compras_upsell_downsell c2 ON c2.transacao_id = og.pedido_ref
          WHERE og.transacao_id = p.transacao_id AND ${SEM_VIA_DIRETA}
-        UNION ALL SELECT nullif(e.email, ''), NULL, nullif(e.produto, ''), 3 FROM eventos_plataforma e WHERE e.id_rastreio = p.order_number AND p.order_number <> '' AND ${SEM_VIA_DIRETA}
-        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), nullif(d.produto, ''), 4 FROM disparos_pos_venda d WHERE d.id_rastreio = p.order_number AND p.order_number <> '' AND ${SEM_VIA_DIRETA}
-        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), nullif(d.produto, ''), 5 FROM disparos_pos_venda d WHERE p.order_number LIKE '%-RS' AND d.transacao_id = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
-        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), nullif(d.produto, ''), 6 FROM disparos_pos_venda d WHERE p.order_number LIKE '%-RS' AND d.id_rastreio = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
-        UNION ALL SELECT nullif(e.email, ''), NULL, nullif(e.produto, ''), 7 FROM eventos_plataforma e WHERE p.order_number LIKE '%-RS' AND e.id_rastreio = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
-      ) x WHERE x.email IS NOT NULL ORDER BY x.o LIMIT 1
+        UNION ALL SELECT nullif(e.email, ''), NULL, nullif(e.produto, ''), nullif(btrim(e.plataforma), ''), 3 FROM eventos_plataforma e WHERE e.id_rastreio = p.order_number AND p.order_number <> '' AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), nullif(d.produto, ''), nullif(btrim(d.plataforma), ''), 4 FROM disparos_pos_venda d WHERE d.id_rastreio = p.order_number AND p.order_number <> '' AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), nullif(d.produto, ''), nullif(btrim(d.plataforma), ''), 5 FROM disparos_pos_venda d WHERE p.order_number LIKE '%-RS' AND d.transacao_id = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(d.email, ''), nullif(d.nome, ''), nullif(d.produto, ''), nullif(btrim(d.plataforma), ''), 6 FROM disparos_pos_venda d WHERE p.order_number LIKE '%-RS' AND d.id_rastreio = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(e.email, ''), NULL, nullif(e.produto, ''), nullif(btrim(e.plataforma), ''), 7 FROM eventos_plataforma e WHERE p.order_number LIKE '%-RS' AND e.id_rastreio = left(p.order_number, -3) AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT NULL, NULL, nullif(t.produto, ''), 'Call center (Tauk)', 8 FROM tauk_vendas t WHERE p.order_number ILIKE 'Tsol%' AND t.chave = substr(p.order_number, 5) AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(btrim(dd.customer_email), ''), NULL, nullif(btrim(dd.product_name), ''), 'DigiStore24', 9 FROM dash_pedidos dd WHERE dd.plataforma = 'digistore24' AND dd.session_id = p.order_number AND p.order_number <> '' AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT nullif(e.email, ''), NULL, nullif(e.produto, ''), 'BuyGoods', 10 FROM eventos_plataforma e WHERE p.order_number LIKE 'BG-%' AND e.transacao_id = 'BG-' || p.transacao_id AND ${SEM_VIA_DIRETA}
+        UNION ALL SELECT NULL, NULL, NULL, 'BuyGoods', 11 WHERE p.order_number LIKE 'BG-%' AND ${SEM_VIA_DIRETA}
+      ) x WHERE x.email IS NOT NULL OR x.o >= 8 ORDER BY x.o LIMIT 1
     ) ve ON true`;
 
 export const SQL_CLASSIFICAR = `
@@ -54,7 +60,7 @@ WITH base0 AS (
          dv.criado_em AS criado_dv, dv.reembolsado_em, dv.chargeback_em, dv.plataforma AS plataforma_dv,
          coalesce(nullif(dv.email, ''), c1.email, ve.email, nullif(cf.email, '')) AS email0, coalesce(nullif(dv.nome, ''), c1.nome, ve.nome, nullif(cf.nome, '')) AS nome0,
          coalesce(nullif(dv.produto, ''), c1.produto, ve.produto, nullif(cf.produto, '')) AS produto_principal,
-         coalesce(nullif(btrim(dv.plataforma), ''), nullif(btrim(c1.plataforma), '')) AS plataforma,
+         coalesce(nullif(btrim(dv.plataforma), ''), nullif(btrim(c1.plataforma), ''), ve.plataforma) AS plataforma,
          g.numero AS numero_17t, g.ultimo_status, g.ultimo_substatus,
          coalesce(p.tracking_status ~* 'original sender|returned to sender' OR g.ultimo_substatus IN ('Exception_Returned', 'Exception_Returning'), false) AS devolvido
     FROM rastreio_pedidos p
@@ -199,7 +205,7 @@ WITH b0 AS (
          dv.criado_em AS criado_dv, dv.reembolsado_em, dv.chargeback_em,
          coalesce(nullif(dv.email, ''), c1.email, ve.email, nullif(cf.email, '')) AS email0, coalesce(nullif(dv.nome, ''), c1.nome, ve.nome, nullif(cf.nome, '')) AS nome0,
          coalesce(nullif(dv.produto, ''), c1.produto, ve.produto, nullif(cf.produto, '')) AS produto_principal,
-         coalesce(nullif(btrim(dv.plataforma), ''), nullif(btrim(c1.plataforma), '')) AS plataforma
+         coalesce(nullif(btrim(dv.plataforma), ''), nullif(btrim(c1.plataforma), ''), ve.plataforma) AS plataforma
     FROM rastreio_pedidos p
     LEFT JOIN disparos_pos_venda dv ON dv.transacao_id = p.transacao_id
     LEFT JOIN rastreio_cliente_fulfillment cf ON cf.transacao_id = p.transacao_id   -- e-mail/nome que a fulfillment devolveu (145): última fonte
