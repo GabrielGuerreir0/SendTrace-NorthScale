@@ -17,6 +17,7 @@
  * Dado pessoal só para quem já tem a página Rastreio.
  */
 import { ErroHttp } from '../comum.js';
+import { podeOperarMonit, MSG_MONIT_SO_LEITURA } from '../acessoPaginas.js';
 import { GRUPOS, GRUPO_VERIFICAR, CLASSES, CAUSAS_FILTRO, TIPOS_TRATATIVA, QUADROS, ROTULO_FULFILLMENT } from '../monit/classes.js';
 import { atualizarMonit, estadoLeitura, INTERVALO_MS } from '../monit/atualizar.js';
 import { lerFiltros, listar, resumir, DESDE_PADRAO } from '../monit/consultas.js';
@@ -35,9 +36,13 @@ export { quem };
 
 export default async function rotasMonitSppl(app) {
   auth.onRequest = [app.exigirSessao];
+  // escrita (tratativas, e-mail, tradução por IA): só quem OPERA (13.7). Quem só vê continua com todas as leituras.
+  const exigirOperar = async (req) => { if (!podeOperarMonit(req.usuario)) throw new ErroHttp(403, MSG_MONIT_SO_LEITURA); };
+  const operar = { onRequest: [app.exigirSessao, exigirOperar] };
   const tags = ['Rastreio'];
 
-  app.get('/api/rastreio/monit/config', { ...auth, schema: { tags, summary: 'MONIT-SPPL — grupos, classes e textos de negócio', security: [{ bearerAuth: [] }] } }, async () => ({
+  app.get('/api/rastreio/monit/config', { ...auth, schema: { tags, summary: 'MONIT-SPPL — grupos, classes e textos de negócio', security: [{ bearerAuth: [] }] } }, async (req) => ({
+    pode_operar: podeOperarMonit(req.usuario),
     grupos: GRUPOS, grupo_verificar: GRUPO_VERIFICAR, classes: CLASSES, causas: CAUSAS_FILTRO, tipos_tratativa: TIPOS_TRATATIVA, quadros: QUADROS, rotulo_fulfillment: ROTULO_FULFILLMENT,
     desde_padrao: DESDE_PADRAO, atualiza_a_cada_min: INTERVALO_MS / 60_000,
   }));
@@ -86,18 +91,18 @@ export default async function rotasMonitSppl(app) {
     return { itens: await comCache(`reemb:${f.desde}`, () => reembolsoLogistica(f.desde)) };
   });
   app.get('/api/rastreio/monit/sem-rastreio', { ...auth, schema: { tags, summary: 'MONIT-SPPL — Sem rastreio por plataforma e por fulfillment', security: [{ bearerAuth: [] }] } }, async (req) => semRastreioTabelas(lerFiltros(req.query ?? {}, { incluirClasse: false })));
-  app.get('/api/rastreio/monit/busca', { ...auth, schema: { tags, summary: 'MONIT-SPPL — busca em toda a base (mínimo 4 caracteres)', security: [{ bearerAuth: [] }] } }, async (req) => buscar(req.query?.q));
+  app.get('/api/rastreio/monit/busca', { ...auth, schema: { tags, summary: 'MONIT-SPPL — busca em toda a base (mínimo 4 caracteres)', security: [{ bearerAuth: [] }] } }, async (req) => { const f = lerFiltros(req.query ?? {}, { incluirClasse: false }); return buscar(req.query?.q, { desde: f.desde, reemb: f.reemb }); });
 
   /* ───────────── fase 3: tratativas (Suporte Ativo) e planilha ───────────── */
   app.get('/api/rastreio/monit/tratativas/painel', { ...auth, schema: { tags, summary: 'MONIT-SPPL — aba Tratativas: números, status por classe, o que foi feito e pedidos tratados', security: [{ bearerAuth: [] }] } }, async (req) => {
     const f = lerFiltros(req.query ?? {}, { incluirClasse: false });
     return painel({ desde: f.desde, reemb: f.reemb });
   });
-  app.post('/api/rastreio/monit/tratativas', { ...auth, schema: { tags, summary: 'MONIT-SPPL — registra uma tratativa em cada pedido selecionado', security: [{ bearerAuth: [] }] } }, async (req) => {
+  app.post('/api/rastreio/monit/tratativas', { ...operar, schema: { tags, summary: 'MONIT-SPPL — registra uma tratativa em cada pedido selecionado', security: [{ bearerAuth: [] }] } }, async (req) => {
     const b = req.body ?? {};
     return registrar({ pedidos: b.pedidos, tipo: b.tipo, nota: b.nota, modelo: b.modelo, assunto: b.assunto, por: quem(req) });
   });
-  app.delete('/api/rastreio/monit/tratativas/:id', { ...auth, schema: { tags, summary: 'MONIT-SPPL — remove (marca como removida) uma tratativa', security: [{ bearerAuth: [] }] } }, async (req) => remover(req.params.id, quem(req)));
+  app.delete('/api/rastreio/monit/tratativas/:id', { ...operar, schema: { tags, summary: 'MONIT-SPPL — remove (marca como removida) uma tratativa', security: [{ bearerAuth: [] }] } }, async (req) => remover(req.params.id, quem(req)));
 
   app.get('/api/rastreio/monit/pedidos.xlsx', { ...auth, schema: { tags, summary: 'MONIT-SPPL — planilha .xlsx (32 colunas) com os mesmos filtros da lista', security: [{ bearerAuth: [] }] } }, async (req, reply) => {
     const f = lerFiltros(req.query ?? {});
@@ -113,7 +118,7 @@ export default async function rotasMonitSppl(app) {
   }));
   app.post('/api/rastreio/monit/email/preparar', { ...auth, schema: { tags, summary: 'MONIT-SPPL — "Preparar e-mail padrão": modelo sugerido pela classe e o texto de cada cliente (não grava nada)', security: segs } }, async (req) => preparar(req.body ?? {}));
   app.post('/api/rastreio/monit/email/simular', { ...auth, schema: { tags, summary: 'MONIT-SPPL — conferência do envio: destinatários, exemplo, avisos e contatos anteriores (não grava nada)', security: segs } }, async (req) => simular(req.body ?? {}));
-  app.post('/api/rastreio/monit/email/enviar', { ...auth, schema: { tags, summary: 'MONIT-SPPL — confirma o envio individual (cria/atualiza o ticket, enfileira pelo Suporte Ativo e registra a tratativa)', security: segs } }, async (req) => {
+  app.post('/api/rastreio/monit/email/enviar', { ...operar, schema: { tags, summary: 'MONIT-SPPL — confirma o envio individual (cria/atualiza o ticket, enfileira pelo Suporte Ativo e registra a tratativa)', security: segs } }, async (req) => {
     // o envio em si é do Suporte Ativo: chama o endpoint dele por dentro, com a sessão de quem pediu (mesmas regras, fila, teto por hora e marcadores)
     const chamarEnvio = async (corpo) => {
       const h = { 'content-type': 'application/json', 'x-forwarded-for': String(req.headers['x-forwarded-for'] ?? req.ip).split(',')[0].trim() };
@@ -126,8 +131,8 @@ export default async function rotasMonitSppl(app) {
     };
     return enviar(req.body ?? {}, quem(req), chamarEnvio);
   });
-  app.post('/api/rastreio/monit/email/marcar', { ...auth, schema: { tags, summary: 'MONIT-SPPL — "Marcar como enviados": registra o contato feito fora do sistema (não envia nada)', security: segs } }, async (req) => marcarEnviados(req.body ?? {}, quem(req)));
-  app.post('/api/rastreio/monit/email/traduzir', { ...auth, schema: { tags, summary: 'MONIT-SPPL — traduz o e-mail de português para inglês americano por IA (rascunho: exige revisão)', security: segs } }, async (req) => {
+  app.post('/api/rastreio/monit/email/marcar', { ...operar, schema: { tags, summary: 'MONIT-SPPL — "Marcar como enviados": registra o contato feito fora do sistema (não envia nada)', security: segs } }, async (req) => marcarEnviados(req.body ?? {}, quem(req)));
+  app.post('/api/rastreio/monit/email/traduzir', { ...operar, schema: { tags, summary: 'MONIT-SPPL — traduz o e-mail de português para inglês americano por IA (rascunho: exige revisão)', security: segs } }, async (req) => {
     const b = req.body ?? {};
     return traduzir({ assunto: b.assunto, corpo: b.texto ?? b.corpo });
   });

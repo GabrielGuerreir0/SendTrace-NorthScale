@@ -1681,6 +1681,8 @@ const PAGINAS_ACESSO = [
   ['galeriaia', 'Galeria de Imagens'], ['suporteescalado', 'Suporte Escalado'], ['suportehumano', 'Suporte Humano'], ['relatorioia', 'Relatório de Métricas'], ['pesquisa', 'Pesquisa de estorno'],
 ];
 
+PAGINAS_ACESSO.push(['monitoperar', 'MONIT-SPPL: registrar tratativas e enviar e-mails']);   // permissão de operar o Monitoramento Logístico (mesma chave de api/acessoPaginas.js)
+
 /** Páginas em que a pessoa pode ser Usuário ou Gestor (mesmas chaves de PAPEIS em api/acessoPaginas.js). */
 const PAPEL_POR_PAGINA = {
   suporteescalado: {

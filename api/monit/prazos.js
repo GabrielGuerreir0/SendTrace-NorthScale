@@ -31,7 +31,8 @@ export async function prazos({ desde, reemb }) {
               ev.mov, ev.ultimo, g.ultimo_status, p.delivered_at
          FROM rastreio_pedidos p
          LEFT JOIN disparos_pos_venda dv ON dv.transacao_id = p.transacao_id
-         LEFT JOIN compras_upsell_downsell cu ON cu.transacao_id = p.transacao_id
+         LEFT JOIN LATERAL (SELECT c2.plataforma FROM compras_upsell_downsell c2 WHERE c2.transacao_id = p.transacao_id
+                             ORDER BY (nullif(btrim(c2.plataforma), '') IS NULL), c2.criado_em LIMIT 1) cu ON true
          LEFT JOIN rastreio_17t_registros g ON g.numero = p.tracking_number AND g.situacao_registro = 'aceito'
          LEFT JOIN LATERAL (SELECT min(e.ocorreu_em) FILTER (WHERE coalesce(e.status, split_part(e.substatus, '_', 1)) IS DISTINCT FROM 'InfoReceived'
                                                               AND NOT (coalesce(e.descricao, '') ~* 'label|data received|data was sent' OR lower(btrim(coalesce(e.descricao, ''))) = 'created')) AS mov,

@@ -154,7 +154,13 @@ SELECT f.transacao_id, f.pedido, f.email, f.nome, f.classe_final,
               FROM (SELECT f.tracking_number AS n, f.carrier_code AS carrier
                     UNION ALL
                     SELECT t2->>'tracking_number', t2->>'carrier_code'
-                      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(f.tracking) = 'array' THEN f.tracking ELSE '[]'::jsonb END) t2) u
+                      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(f.tracking) = 'array' THEN f.tracking ELSE '[]'::jsonb END) t2
+                    UNION ALL
+                    -- códigos que o pedido já teve, registrados nos retratos de rastreio_eventos (a fulfillment trocou o código depois)
+                    SELECT t3->>'tracking_number', t3->>'carrier_code'
+                      FROM rastreio_eventos ev
+                     CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(ev.detalhe -> 'tracking') = 'array' THEN ev.detalhe -> 'tracking' ELSE '[]'::jsonb END) t3
+                     WHERE ev.transacao_id = f.transacao_id) u
               LEFT JOIN rastreio_17t_registros r ON r.numero = u.n AND r.situacao_registro = 'aceito'
              WHERE coalesce(u.n, '') <> '' ORDER BY u.n) x) rs ON true
 `;
@@ -164,11 +170,11 @@ SELECT f.transacao_id, f.pedido, f.email, f.nome, f.classe_final,
  * Os dias úteis usam monit_dias_uteis (America/New_York, o mesmo fuso de sppl_somar_dias_uteis). `$1` = corte, como em SQL_CLASSIFICAR.
  */
 export const SQL_SEM_RASTREIO = `
-WITH b AS (
-  SELECT p.transacao_id, coalesce(nullif(p.order_number, ''), p.transacao_id) AS pedido, coalesce(p.order_created_at, dv.criado_em, p.criado_em) AS data_pedido,
+WITH b0 AS (
+  SELECT p.transacao_id, p.order_number, coalesce(nullif(p.order_number, ''), p.transacao_id) AS pedido, coalesce(p.order_created_at, dv.criado_em, p.criado_em) AS data_pedido,
          coalesce(p.provedor, 'sem fulfillment') AS fulfillment, p.status_interno, p.endereco_entrega, p.total, p.currency, p.transferido_redrock_em,
          dv.criado_em AS criado_dv, dv.reembolsado_em, dv.chargeback_em,
-         coalesce(nullif(dv.email, ''), c1.email) AS email, coalesce(nullif(dv.nome, ''), c1.nome) AS nome,
+         coalesce(nullif(dv.email, ''), c1.email) AS email0, coalesce(nullif(dv.nome, ''), c1.nome) AS nome0,
          coalesce(nullif(dv.produto, ''), c1.produto) AS produto_principal,
          coalesce(nullif(btrim(dv.plataforma), ''), nullif(btrim(c1.plataforma), '')) AS plataforma
     FROM rastreio_pedidos p
@@ -178,6 +184,16 @@ WITH b AS (
    WHERE coalesce(p.order_created_at, dv.criado_em, p.criado_em) >= $1::timestamptz
      AND p.status_interno NOT IN ('cancelled', 'delivered')
      AND coalesce(p.tracking_number, '') = ''
+     -- upsell/downsell em envio conjunto (migração 136) saiu na caixa do pedido principal: não é "não encontrado em nenhuma fulfillment" (mesma regra do card do Rastreio)
+     AND NOT (p.status_interno = 'nao_encontrado' AND p.rastreio_principal_id IS NOT NULL)
+), om AS MATERIALIZED (   -- e-mail/nome de OUTRO pedido com o mesmo order_number (desde 2026-09-01), só para quem ficou sem e-mail (seção 4.2)
+  SELECT p2.order_number, p2.transacao_id, d2.email, d2.nome FROM rastreio_pedidos p2 JOIN disparos_pos_venda d2 ON d2.transacao_id = p2.transacao_id
+   WHERE p2.order_created_at >= '2026-09-01' AND nullif(d2.email, '') IS NOT NULL
+     AND p2.order_number IN (SELECT order_number FROM b0 WHERE email0 IS NULL AND nullif(order_number, '') IS NOT NULL)
+), b AS (
+  SELECT b0.*, coalesce(b0.email0, o.email) AS email, coalesce(b0.nome0, o.nome) AS nome
+    FROM b0
+    LEFT JOIN LATERAL (SELECT om.email, om.nome FROM om WHERE b0.email0 IS NULL AND om.order_number = b0.order_number AND om.transacao_id <> b0.transacao_id LIMIT 1) o ON true
 ), evt AS (
   SELECT transacao_id,
          bool_or(evento IN ${EV_CB}) AS cb_qualquer, bool_or(evento IN ${EV_COMPRA}) AS rf_qualquer,

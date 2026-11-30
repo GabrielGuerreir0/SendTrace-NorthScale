@@ -2,7 +2,7 @@
  * SPPL — Suporte Ativo: modelos de e-mail e personalização (migração 141). Funções PURAS (sem banco), testáveis com `node --test`.
  * A equipe escreve em português; o cliente recebe `assunto_en`/`corpo_en` (inglês americano). Marcadores validados ANTES do envio: nunca sai "{xyz}".
  */
-import { MARCADORES, ASSINATURA_PADRAO } from './ativoConstantes.js';
+import { MARCADORES, ALIAS_MARCADORES, ASSINATURA_PADRAO } from './ativoConstantes.js';
 import { ehAvulso } from './ativoAvulso.js';
 
 const MAX_ASSUNTO = 200;
@@ -12,6 +12,11 @@ const MAX_CORPO = 8000;
 export function primeiroNome(nome) {
   const p = String(nome || '').trim().split(/\s+/)[0] || '';
   return p ? p.charAt(0).toLocaleUpperCase('pt-BR') + p.slice(1).toLocaleLowerCase('pt-BR') : 'there';
+}
+
+/** Troca os apelidos do PDF ({first_name}, {order}…) pelos marcadores do sistema ({nome}, {pedido}…). Marcador que não é apelido fica como está. */
+export function normalizarMarcadores(texto) {
+  return String(texto ?? '').replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(ALIAS_MARCADORES, k) ? `{${ALIAS_MARCADORES[k]}}` : m));
 }
 
 /** Substitui os marcadores pelos dados de UM ticket. Marcador desconhecido continua visível aqui, mas `marcadorInvalido` recusa antes do envio. */
@@ -26,12 +31,12 @@ export function personalizar(modelo, t) {
     endereco: t.endereco_entrega || '(address on file)',
     assinatura: String(t.assinatura || '').trim() || ASSINATURA_PADRAO,
   };
-  return String(modelo).replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : `{${k}}`));
+  return normalizarMarcadores(modelo).replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : `{${k}}`));
 }
 
 /** Devolve a mensagem de erro do primeiro marcador desconhecido, ou null se todos forem válidos. */
 export function marcadorInvalido(...textos) {
-  for (const tx of textos) for (const m of String(tx ?? '').matchAll(/\{(\w+)\}/g)) if (!MARCADORES.includes(m[1])) return `Marcador desconhecido: {${m[1]}}. Use: ${MARCADORES.map((x) => `{${x}}`).join(', ')}.`;
+  for (const tx of textos) for (const m of normalizarMarcadores(tx).matchAll(/\{(\w+)\}/g)) if (!MARCADORES.includes(m[1])) return `Marcador desconhecido: {${m[1]}}. Use: ${MARCADORES.map((x) => `{${x}}`).join(', ')}.`;
   return null;
 }
 
@@ -42,7 +47,7 @@ export function slugModelo(nome) {
 
 /** Valida o corpo de criar/salvar modelo. Salvar EXIGE assunto e corpo em inglês (é o que o cliente recebe). Devolve { erro } ou { valor }. */
 export function validarModelo(b) {
-  const t = (x, max) => String(x ?? '').replace(/\r\n/g, '\n').trim().slice(0, max);
+  const t = (x, max) => normalizarMarcadores(String(x ?? '').replace(/\r\n/g, '\n')).trim().slice(0, max);   // salva já com os nomes do sistema, mesmo que a pessoa tenha colado {first_name}
   const valor = { nome: t(b?.nome, 80), descricao_pt: t(b?.descricao_pt, 400), assunto_pt: t(b?.assunto_pt, MAX_ASSUNTO), corpo_pt: t(b?.corpo_pt, MAX_CORPO),
                   assunto_en: t(b?.assunto_en, MAX_ASSUNTO + 1), corpo_en: t(b?.corpo_en, MAX_CORPO + 1) };
   if (!valor.nome) return { erro: 'Informe o nome do modelo.' };

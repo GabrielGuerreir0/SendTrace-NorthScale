@@ -112,7 +112,7 @@ export async function buscar(q) {
   const meu = ++tokenBusca; const termo = String(q ?? '').trim();
   if (termo.length < 4) { caixa.replaceChildren(); return; }
   await new Promise((r) => setTimeout(r, 150)); if (meu !== tokenBusca) return;
-  const r = await ctx.api(`${BASE}/busca?q=${encodeURIComponent(termo)}`); if (meu !== tokenBusca) return;
+  const fl = ctx.estado.filtros ?? {}; const r = await ctx.api(`${BASE}/busca?q=${encodeURIComponent(termo)}&desde=${encodeURIComponent(fl.desde ?? '')}&reemb=${encodeURIComponent(fl.reemb ?? 'sem')}`); if (meu !== tokenBusca) return;
   caixa.replaceChildren(); if (!r.ok) return;
   const fora = r.dados.itens.filter((x) => x.fora_da_lista);
   const d = el('details', undefined, 'mon-todo'); d.open = true; d.append(el('summary', `Fora da lista de pedidos em aberto · ${n(fora.length)}`));

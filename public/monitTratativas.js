@@ -49,7 +49,7 @@ export function fichaTratativas(ficha) {
     linha.append(el('b', tipos()[x.tipo] ?? x.tipo), el('span', ` · ${fmtDataHora(x.em)} · ${x.por ?? '—'}`));
     if (x.nota) linha.append(el('div', x.nota));
     if (x.modelo || x.assunto) linha.append(el('div', `Modelo: ${x.modelo ?? '—'} · Assunto: ${x.assunto ?? '—'}`));
-    const rm = el('button', 'Remover', 'btn'); rm.type = 'button'; rm.style.marginTop = '6px';
+    const rm = el('button', 'Remover', 'btn'); rm.type = 'button'; rm.dataset.operar = '1'; rm.style.marginTop = '6px';
     rm.addEventListener('click', async () => {
       if (!confirm('Remover esta tratativa?')) return;
       const r = await ctx.api(`${BASE}/tratativas/${x.id}`, { metodo: 'DELETE' });
@@ -58,7 +58,7 @@ export function fichaTratativas(ficha) {
     const dv = el('div'); dv.append(rm); linha.append(dv); caixa.append(linha);
   }
   caixa.append(el('p', `E-mails enviados ao cliente: ${ficha.emails.enviados}${ficha.emails.tipos ? ` (${ficha.emails.tipos})` : ''}.`, 'cartao-sub'));
-  const novo = el('button', 'Registrar tratativa', 'btn btn-forte'); novo.type = 'button';
+  const novo = el('button', 'Registrar tratativa', 'btn btn-forte'); novo.type = 'button'; novo.dataset.operar = '1';
   novo.addEventListener('click', () => abrirFormulario([ficha.pedido.pedido_id], () => { ctx.abrirFicha(ficha.pedido.pedido_id); recarregar(); document.dispatchEvent(new CustomEvent('monit:tratativa-mudou')); }));
   caixa.append(novo); return caixa;
 }
@@ -68,7 +68,7 @@ export function fichaTratativas(ficha) {
 export function iniciar(c) {
   ctx = c; raiz = c.raiz; raiz.replaceChildren();
   const info = el('p', 'O Suporte Ativo é onde a equipe registra o que já fez em cada pedido e acompanha como ele está agora. Aparecer aqui não envia e-mail nenhum.', 'cartao-sub'); raiz.append(info);
-  for (const id of ['mt-numeros', 'mt-status', 'mt-tratar', 'mt-feito', 'mt-tratados']) { const d = el('section', undefined, 'mon-bloco'); d.id = id; d.style.margin = '0 0 18px'; raiz.append(d); }
+  for (const id of ['mt-numeros', 'mt-status', 'mt-tratar', 'mt-feito', 'mt-tratados']) { const d = el('section', undefined, id === 'mt-status' || id === 'mt-tratar' ? 'mon-bloco mt-cartao' : 'mon-bloco'); d.id = id; d.style.margin = '0 0 18px'; raiz.append(d); }
   document.addEventListener('monit:tratativa-mudou', () => recarregar());
 }
 /** Só busca os dados quando a aba é aberta (a ficha também carrega este módulo, só para o bloco de tratativas). */
@@ -84,25 +84,28 @@ export async function recarregar(forcar = false) {
   } finally { carregando = false; }
 }
 
+const VARIANTE_KPI = { 'Já entregues': 'ok', 'Ainda em aberto': 'aberto', 'Reembolso, chargeback, devolução ou cancelamento': 'perdido' };
+const COR_GRUPO = { semrastreio: '#3A3F5C', logistica: '#8FA3F2', cliente: '#C2552C', devolucao: '#3A3F5C' };
+
 function desenharNumeros() {
   const caixa = raiz.querySelector('#mt-numeros'); caixa.replaceChildren(); const k = dados.numeros; caixa.className = 'sppl-kpis';
   for (const [v, rot, crit] of [[k.pedidos_tratados, 'Pedidos tratados', 'Já receberam e-mail ou têm alguma tratativa.'], [k.tratativas, 'Tratativas registradas', 'Soma de todas as tratativas.'], [k.ja_entregues, 'Já entregues', 'Tratados que a transportadora entregou.'],
     [k.ainda_em_aberto, 'Ainda em aberto', 'Em trânsito, aguardando coleta, com problema na entrega, sem código ou não encontrados.'], [k.viraram_reembolso_etc, 'Reembolso, chargeback, devolução ou cancelamento', 'Tratados que acabaram assim.']]) {
-    const b = el('div', undefined, 'sppl-kpi'); b.title = crit; b.append(el('b', n(v)), el('span', rot)); caixa.append(b);
+    const b = el('div', undefined, `sppl-kpi mt-kpi ${VARIANTE_KPI[rot] ?? ''}`.trim()); b.title = crit; b.append(el('b', n(v)), el('span', rot)); caixa.append(b);
   }
 }
 
 function desenharStatus() {
-  const caixa = raiz.querySelector('#mt-status'); caixa.replaceChildren(); caixa.append(el('h3', 'Status no Monitoramento Logístico (tratados / em aberto)'));
-  const grade = el('div', undefined, 'mon-grupos');
+  const caixa = raiz.querySelector('#mt-status'); caixa.replaceChildren();
+  const faixa = el('div', undefined, 'mt-faixa'); faixa.append(el('h4', 'Status no Monitoramento Logístico'), el('span', 'tratados / em aberto · clique num status para filtrar a tabela')); caixa.append(faixa);
+  const grade = el('div', undefined, 'mt-grade');
   for (const g of ctx.estado.cfg.grupos.filter((x) => x.id !== 'ok')) {
-    const col = el('div', undefined, 'mon-caixa'); col.append(el('b', g.nome));
+    const col = el('div', undefined, `mt-col g-${g.id}`); col.style.setProperty('--g-c', COR_GRUPO[g.id] ?? g.cor ?? '#3A3F5C'); col.append(el('div', g.nome, 'mt-col-t'));
     for (const c of ctx.estado.cfg.classes.filter((x) => x.grupo === g.id)) {
       const d = dados.classes.find((x) => x.classe === c.chave); if (!d) continue;
-      const b = el('button', undefined, 'mon-barra'); b.type = 'button'; b.style.gridTemplateColumns = '1fr 70px'; b.setAttribute('aria-pressed', String(filtro.classe === c.chave));
-      const tr = el('span', undefined, 'mon-trilho'); const i = el('i'); i.style.width = `${d.em_aberto ? 100 * d.tratados / d.em_aberto : 0}%`; i.style.background = g.cor; tr.append(i);
-      const topo = el('span'); topo.append(el('span', c.nome), el('br'), tr);
-      b.append(topo, el('span', `${n(d.tratados)} / ${n(d.em_aberto)}`));
+      const b = el('button', undefined, 'mt-item'); b.type = 'button'; b.setAttribute('aria-pressed', String(filtro.classe === c.chave));
+      const barra = el('span', undefined, 'barra'); const i2 = el('i'); i2.style.width = `${d.em_aberto ? 100 * d.tratados / d.em_aberto : 0}%`; barra.append(i2);
+      b.append(el('span', c.nome, 'nm'), el('span', `${n(d.tratados)} / ${n(d.em_aberto)}`, 'ct'), barra);
       b.addEventListener('click', () => { filtro.classe = filtro.classe === c.chave ? '' : c.chave; filtro.pagina = 1; desenharStatus(); carregarLista(); }); col.append(b);
     }
     grade.append(col);
@@ -118,16 +121,24 @@ function parametrosLista(extra = {}) {
 }
 
 async function carregarLista() {
-  const caixa = raiz.querySelector('#mt-tratar'); caixa.replaceChildren(); caixa.append(el('h3', 'Pedidos para tratar'));
-  const f = el('div', undefined, 'sppl-filtros');
+  const caixa = raiz.querySelector('#mt-tratar'); caixa.replaceChildren();
+  const bMod = el('button', 'Modelos de e-mail', 'mt-modelos'); bMod.type = 'button'; bMod.dataset.operar = '1'; bMod.title = 'Cadastre e ajuste os e-mails padrão (a biblioteca é a mesma do Suporte Ativo).';
+  bMod.addEventListener('click', () => {
+    document.getElementById('rst-aba-btn-ativo')?.click();   // o módulo do Suporte Ativo carrega ao abrir a aba; espera o botão do editor aparecer
+    let tentativas = 0;
+    const espera = setInterval(() => { const b = document.getElementById('ativo-btn-modelos'); if (b || ++tentativas > 20) { clearInterval(espera); b?.click(); } }, 150);
+  });
+  const faixa = el('div', undefined, 'mt-faixa mt-faixa--lista');
+  faixa.append(el('h4', 'Pedidos para tratar'), bMod, el('span', 'Selecione os pedidos, prepare o e-mail padrão e marque como enviados. Pedidos sem rastreio: escolha o status no quadro acima.')); caixa.append(faixa);
+  const f = el('div', undefined, 'sppl-filtros mt-filtros');
   const st = campoSelect('Mostrar', [['nao', 'Não tratados'], ['sim', 'Tratados'], ['', 'Todos']], filtro.tratado, (v) => { filtro.tratado = v; carregarLista(); });
   const b = campoTexto('Buscar', { tipo: 'search', max: 80, placeholder: 'Pedido, e-mail, nome ou rastreio', valor: filtro.q, cresce: true });
   let t0; b.input.addEventListener('input', () => { clearTimeout(t0); t0 = setTimeout(() => { filtro.q = b.input.value.trim(); carregarLista(); }, 450); });
   f.append(st.rotulo, b.rotulo); caixa.append(f);
   const barra = el('div', undefined, 'sppl-acoes'); const txt = el('span', '', 'cartao-sub'); const msg = el('span', '', 'cartao-sub'); msg.setAttribute('role', 'status');
   const bSel = el('button', 'Selecionar todos da lista', 'btn'); bSel.type = 'button';
-  const bReg = el('button', 'Registrar tratativa', 'btn'); bReg.type = 'button';
-  const bEmail = el('button', 'Preparar e-mail padrão', 'btn btn-forte'); bEmail.type = 'button';
+  const bReg = el('button', 'Registrar tratativa', 'btn'); bReg.type = 'button'; bReg.dataset.operar = '1';
+  const bEmail = el('button', 'Preparar e-mail padrão', 'btn btn-forte'); bEmail.type = 'button'; bEmail.dataset.operar = '1';
   const bLimpa = el('button', 'Limpar seleção', 'btn'); bLimpa.type = 'button';
   const bXls = el('button', 'Baixar relatório (.xlsx)', 'btn'); bXls.type = 'button';
   barra.append(txt, bSel, bEmail, bReg, bLimpa, bXls, msg); caixa.append(barra);
@@ -137,6 +148,7 @@ async function carregarLista() {
   const r = await ctx.api(`${BASE}/lista?${parametrosLista({ tamanho: LIMITE_TELA, pagina: 1 })}`);
   if (!r.ok) { envolve.append(el('p', r.dados?.detail ?? 'Não foi possível carregar a lista.', 'mon-vazio')); return; }
   for (const p of r.dados.itens) { if (p.email_cliente) ctx.estado.semEmail?.delete(p.pedido_id); else ctx.estado.semEmail?.add(p.pedido_id); }
+  f.append(el('span', `${n(r.dados.total ?? r.dados.itens.length)} pedidos`, 'mt-contagem'));
   const tab = el('table', undefined, 'tabela tabela--empilha tabela--larga mon-tabela'); const th = el('thead'); const trh = el('tr'); trh.append(el('th', ''));
   for (const h of ['Pedido', 'Cliente', 'Classificação', 'Dias desde o evento', 'Fulfillment', 'Tratativas', 'E-mails']) trh.append(el('th', h));
   th.append(trh); const tb = el('tbody');

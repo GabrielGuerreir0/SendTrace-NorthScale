@@ -30,6 +30,11 @@ export const PROPRIEDADES = {
 /** Marcadores aceitos na mensagem em massa; cada cliente recebe a mensagem com os dados DELE. */
 export const MARCADORES = ['nome', 'pedido', 'produto', 'rastreio', 'link_rastreio', 'transportadora', 'endereco', 'assinatura'];
 
+/** Nomes do PDF da Késsia (MONIT-SPPL, seção 8) aceitos como apelido dos marcadores acima: `{first_name}` vale `{nome}` e assim por diante. */
+export const ALIAS_MARCADORES = {
+  first_name: 'nome', order: 'pedido', product: 'produto', tracking: 'rastreio', tracking_link: 'link_rastreio', carrier: 'transportadora', address: 'endereco', signature: 'assinatura',
+};
+
 /** Limites de segurança do envio em massa (a caixa support@ é a mesma do atendimento: um bloqueio por excesso derrubaria o suporte). */
 export const MAX_POR_LOTE = 200;
 export const MAX_SELECIONAR = 1000;

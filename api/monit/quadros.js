@@ -20,7 +20,7 @@ const MOV = `coalesce(e.status, split_part(e.substatus, '_', 1))`;
 export async function kpis(desde) {
   const { rows: [r] } = await query(
     `WITH b AS (
-       SELECT p.transacao_id, p.status_interno, p.tracking_number, p.shipped_at, coalesce(p.order_created_at, dv.criado_em) AS data_pedido,
+       SELECT p.transacao_id, p.status_interno, p.rastreio_principal_id, p.tracking_number, p.shipped_at, coalesce(p.order_created_at, dv.criado_em) AS data_pedido,
               (dv.transacao_id IS NOT NULL) AS na_regua, g.numero AS numero_17t, g.ultimo_status, g.ultimo_substatus, ev.mov, ev.etq
          FROM rastreio_pedidos p
          LEFT JOIN disparos_pos_venda dv ON dv.transacao_id = p.transacao_id
@@ -44,7 +44,7 @@ export async function kpis(desde) {
      )
      SELECT count(*)::int AS abertos,
             count(*) FILTER (WHERE NOT q.na_regua AND q.status_interno <> 'nao_encontrado')::int AS fora_monitoramento,
-            count(*) FILTER (WHERE q.status_interno = 'nao_encontrado')::int AS nao_encontrados,
+            count(*) FILTER (WHERE q.status_interno = 'nao_encontrado' AND q.rastreio_principal_id IS NULL)::int AS nao_encontrados,
             count(*) FILTER (WHERE q.quadro IS NOT NULL)::int AS em_quadro,
             count(*) FILTER (WHERE q.quadro = 1)::int AS q1, count(*) FILTER (WHERE q.quadro = 2)::int AS q2, count(*) FILTER (WHERE q.quadro = 3)::int AS q3,
             count(*) FILTER (WHERE q.quadro = 4)::int AS q4, count(*) FILTER (WHERE q.quadro = 5)::int AS q5,
@@ -111,8 +111,13 @@ export async function reembolsoLogistica(desde) {
   return ordem.map((s) => rows.find((r) => r.situacao === s) ?? { situacao: s, reembolsos: 0, chargebacks: 0, pedidos: 0, dias_ate_reembolsar: null, valor: 0 });
 }
 
-/** Busca em TODA a base (mínimo 4 caracteres), ignorando os demais filtros. Marca quem NÃO está na lista de pedidos em aberto. */
-export async function buscar(q) {
+/**
+ * Busca em TODA a base (mínimo 4 caracteres). Marca quem NÃO está na lista de pedidos em aberto COM os filtros da tela: `desde` (data do pedido) e `reemb`
+ * (sem = esconde reembolso/chargeback; com = só eles; todos = não filtra). Pedido reembolsado que o filtro "sem" esconde conta como fora da lista.
+ */
+export async function buscar(q, filtros = {}) {
+  const desde = /^\d{4}-\d{2}-\d{2}$/.test(String(filtros.desde ?? '')) ? filtros.desde : '2026-01-01';
+  const reemb = ['sem', 'com', 'todos'].includes(filtros.reemb) ? filtros.reemb : 'sem';
   const termo = String(q ?? '').trim();
   if (termo.length < 4) throw new ErroHttp(400, 'Digite pelo menos 4 caracteres.');
   const padrao = `%${termo.slice(0, 80).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -126,13 +131,13 @@ export async function buscar(q) {
                  WHEN coalesce(p.tracking_number, '') = '' THEN 'Sem código de rastreio' ELSE 'Em andamento' END AS situacao,
             p.delivered_at AS entregue_em, coalesce(p.provedor, 'sem fulfillment') AS fulfillment, p.tracking_number AS rastreio,
             coalesce(nullif(btrim(dv.plataforma), ''), nullif(btrim(cu.plataforma), '')) AS plataforma, coalesce(p.order_created_at, dv.criado_em) AS data_pedido,
-            (m.transacao_id IS NULL) AS fora_da_lista, m.classe
+            (m.transacao_id IS NULL OR m.data_pedido < $2::timestamptz OR ($3 = 'sem' AND m.reemb) OR ($3 = 'com' AND NOT m.reemb)) AS fora_da_lista, m.classe
        FROM rastreio_pedidos p
        LEFT JOIN disparos_pos_venda dv ON dv.transacao_id = p.transacao_id
        LEFT JOIN rastreio_17t_registros g ON g.numero = p.tracking_number AND g.situacao_registro = 'aceito'
        LEFT JOIN compras_upsell_downsell cu ON cu.transacao_id = p.transacao_id
        LEFT JOIN monit_pedidos m ON m.transacao_id = p.transacao_id
       WHERE p.transacao_id ILIKE $1 OR p.order_number ILIKE $1 OR p.tracking_number ILIKE $1 OR dv.email ILIKE $1 OR dv.nome ILIKE $1
-      ORDER BY coalesce(p.order_created_at, dv.criado_em) DESC NULLS LAST LIMIT 200`, [padrao]);
+      ORDER BY coalesce(p.order_created_at, dv.criado_em) DESC NULLS LAST LIMIT 200`, [padrao, desde, reemb]);
   return { itens: rows, fora_da_lista: rows.filter((r) => r.fora_da_lista).length };
 }

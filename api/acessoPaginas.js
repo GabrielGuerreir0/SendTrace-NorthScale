@@ -21,11 +21,19 @@ export const PAGINAS = [
   { chave: 'suportehumano', rotulo: 'Suporte Humano' },
   { chave: 'relatorioia', rotulo: 'Relatório de Métricas' },
   { chave: 'pesquisa', rotulo: 'Pesquisa de estorno' },
+  { chave: 'monitoperar', rotulo: 'MONIT-SPPL: registrar tratativas e enviar e-mails' },   // permissão (13.7 do PDF da Késsia), não é uma aba
 ];
 export const CHAVES = PAGINAS.map((p) => p.chave);
 /** Papéis aceitos por página (as demais só aceitam 'usuario'). */
 export const PAPEIS = { suporteescalado: ['usuario', 'gestor'], suportehumano: ['usuario', 'gestor'] };
 export const papeisDaPagina = (pagina) => PAPEIS[pagina] ?? ['usuario'];
+
+/**
+ * MONIT-SPPL: quem VÊ (qualquer conta com a página Rastreio) × quem OPERA (registra e remove tratativa, edita modelo e assinatura, envia e-mail).
+ * Opera: administrador, token de serviço (integração) e quem tem a página `monitoperar` marcada em ✎ Acessos. `u.paginas` é preenchido por verificarAcessoPagina.
+ */
+export const podeOperarMonit = (u) => Boolean(u && (u.admin || u.servico || (Array.isArray(u.paginas) && u.paginas.includes('monitoperar'))));
+export const MSG_MONIT_SO_LEITURA = 'Você só pode visualizar o MONIT-SPPL. Para registrar tratativas, editar modelos de e-mail ou enviar e-mails, peça ao administrador o acesso "MONIT-SPPL: registrar tratativas e enviar e-mails".';
 
 /**
  * Prefixo de rota da API → páginas que podem chamá-la (basta ter UMA). Casamento por segmento: '/api/ticket' não pega '/api/tickets/insights'.

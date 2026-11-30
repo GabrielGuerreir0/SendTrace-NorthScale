@@ -1,0 +1,46 @@
+// node --test api/monit/sqlGuardas.test.js — guardas no TEXTO do SQL do MONIT-SPPL (sem banco). Protegem regras corrigidas em 30/11/2026 contra regressão.
+// O resultado de verdade dos passos em SQL só se confere com banco: ver a conferência por tabela temporária descrita no LEIA-ME do MONIT.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SQL_CLASSIFICAR, SQL_SEM_RASTREIO } from './sqlClassificacao.js';
+import { readFileSync } from 'node:fs';
+
+const norm = (s) => s.replace(/\s+/g, ' ');
+
+test('sem rastreio: upsell/downsell atrelado ao pedido principal NÃO entra como "não encontrado" (mesma regra do card do Rastreio)', () => {
+  assert.match(norm(SQL_SEM_RASTREIO), /NOT \(p\.status_interno = 'nao_encontrado' AND p\.rastreio_principal_id IS NOT NULL\)/);
+});
+
+test('sem rastreio: terceiro fallback de e-mail e nome (outro pedido com o mesmo order_number, desde 2026-09-01)', () => {
+  const s = norm(SQL_SEM_RASTREIO);
+  assert.match(s, /om AS MATERIALIZED/);
+  assert.match(s, /p2\.order_number IN \(SELECT order_number FROM b0/);
+  assert.match(s, /coalesce\(b0\.email0, o\.email\) AS email/);
+});
+
+test('classificação: qtd_rastreios lê também os retratos de rastreio_eventos', () => {
+  assert.match(norm(SQL_CLASSIFICAR), /FROM rastreio_eventos ev/);
+});
+
+test('limiares do PDF seguem no SQL: 2 dias úteis, 5 dias parado, 1 dia de movimento tardio', () => {
+  const s = norm(SQL_CLASSIFICAR);
+  assert.match(s, /sppl_somar_dias_uteis\(coalesce\(k\.etiqueta_em, k\.shipped_at, k\.data_pedido\), 2\) <= now\(\)/);
+  assert.match(s, /interval '5 days'/);
+  assert.match(s, /interval '1 day'/);
+});
+
+test('KPI de não encontrados dos quadros usa a mesma regra dos atrelados', () => {
+  const q = readFileSync(new URL('./quadros.js', import.meta.url), 'utf8');
+  assert.match(q.replace(/\s+/g, ' '), /q\.status_interno = 'nao_encontrado' AND q\.rastreio_principal_id IS NULL/);
+});
+
+test('busca: "fora da lista" respeita desde e reembolso', () => {
+  const q = readFileSync(new URL('./quadros.js', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.match(q, /m\.data_pedido < \$2::timestamptz/);
+  assert.match(q, /\$3 = 'sem' AND m\.reemb/);
+});
+
+test('prazos: o join de upsell/downsell é LATERAL com LIMIT 1 (uma linha por pedido)', () => {
+  const p = readFileSync(new URL('./prazos.js', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.match(p, /LEFT JOIN LATERAL \(SELECT c2\.plataforma FROM compras_upsell_downsell c2 .*LIMIT 1\) cu ON true/);
+});

@@ -72,7 +72,8 @@ test('marcadorInvalido e validarModelo exigem inglês e marcadores conhecidos', 
   assert.match(marcadorInvalido('oi {xyz}'), /xyz/);
   assert.match(validarModelo({ nome: 'A', assunto_en: '', corpo_en: 'texto longo' }).erro, /assunto em inglês/);
   assert.match(validarModelo({ nome: 'A', assunto_en: 'S', corpo_en: '' }).erro, /texto em inglês/);
-  assert.match(validarModelo({ nome: 'A', assunto_en: 'S {first_name}', corpo_en: 'texto longo' }).erro, /first_name/);
+  assert.match(validarModelo({ nome: 'A', assunto_en: 'S {primeiro_nome}', corpo_en: 'texto longo' }).erro, /primeiro_nome/);
+  assert.ok(!validarModelo({ nome: 'A', assunto_en: 'S {first_name}', corpo_en: 'texto longo' }).erro);   // apelido do PDF da Késsia: válido
   assert.match(validarModelo({ nome: 'A', assunto_en: 'S', corpo_en: 'texto longo', corpo_pt: 'oi {foo}' }).erro, /foo/);
   assert.equal(validarModelo({ nome: ' A ', assunto_en: 'S', corpo_en: 'texto longo' }).valor.nome, 'A');
   assert.ok(validarAssinatura('{x}').erro); assert.equal(validarAssinatura(' Team ').valor, 'Team');

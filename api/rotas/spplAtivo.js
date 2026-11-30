@@ -14,9 +14,10 @@
 import { randomUUID } from 'node:crypto';
 import { query, pool } from '../../server/db.js';
 import { ErroHttp } from '../comum.js';
+import { podeOperarMonit, MSG_MONIT_SO_LEITURA } from '../acessoPaginas.js';
 import { PROPRIEDADES, STATUS_LOGISTICO, MOTIVO_PROBLEMA, STATUS_SUPORTE, STATUS_TICKET, MARCADORES, MAX_POR_LOTE, MAX_SELECIONAR, MAX_AVULSOS, DIAS_ALERTA_CONTATO, ASSINATURA_PADRAO, ORIGENS } from '../sppl/ativoConstantes.js';
 import { acionarEnvioAtivo } from '../sppl/ativoEnvios.js';
-import { personalizar, marcadorInvalido, slugModelo, validarModelo, validarAssinatura, modeloEditado } from '../sppl/ativoModelos.js';
+import { personalizar, marcadorInvalido, normalizarMarcadores, slugModelo, validarModelo, validarAssinatura, modeloEditado } from '../sppl/ativoModelos.js';
 import { assinaturaAtual, buscarContatos, enxutos, buscarPedidosParaAvulso } from '../sppl/ativoBusca.js';
 import { separarEntradas, classificarEntrada, resolverEntradas, contatosAnteriores, rotuloChave } from '../sppl/ativoAvulso.js';
 
@@ -104,6 +105,9 @@ function checarMarcadores(...textos) { const m = marcadorInvalido(...textos); if
 
 export default async function rotasSpplAtivo(app) {
   const auth = { onRequest: [app.exigirSessao] };
+  // modelos de e-mail e assinatura são do MONIT-SPPL (13.7): editar exige o acesso de operação; ler continua com qualquer conta com a página Rastreio
+  const exigirOperar = async (req) => { if (!podeOperarMonit(req.usuario)) throw new ErroHttp(403, MSG_MONIT_SO_LEITURA); };
+  const operar = { onRequest: [app.exigirSessao, exigirOperar] };
   const seg = [{ bearerAuth: [] }];
 
   app.get('/api/rastreio/sppl/ativo/constantes', { ...auth, schema: { tags: ['Rastreio'], summary: 'SPPL Suporte Ativo — listas das propriedades', security: seg } }, async () => ({
@@ -191,7 +195,7 @@ export default async function rotasSpplAtivo(app) {
       modeloRow = (await query('SELECT id, nome, assunto_en, corpo_en FROM sppl_ativo_modelos WHERE id = $1', [String(req.body.modelo_id).slice(0, 60)])).rows[0];
       if (!modeloRow) throw new ErroHttp(400, 'Modelo de e-mail não encontrado.');
     }
-    const assunto = String(req.body?.assunto || modeloRow?.assunto_en || '').trim(); const modelo = String(req.body?.texto || modeloRow?.corpo_en || '').trim();
+    const assunto = normalizarMarcadores(String(req.body?.assunto || modeloRow?.assunto_en || '').trim()); const modelo = normalizarMarcadores(String(req.body?.texto || modeloRow?.corpo_en || '').trim());
     if (!assunto || assunto.length > 200) throw new ErroHttp(400, 'Informe o assunto (até 200 caracteres).');
     if (modelo.length < 5 || modelo.length > 8000) throw new ErroHttp(400, 'A mensagem precisa ter entre 5 e 8000 caracteres.');
     checarMarcadores(assunto, modelo);
@@ -323,7 +327,7 @@ export default async function rotasSpplAtivo(app) {
     return { modelos: rows.map(comEdicao), assinatura: await assinaturaAtual(), assinatura_padrao: ASSINATURA_PADRAO, marcadores: MARCADORES };
   });
 
-  app.post('/api/rastreio/sppl/ativo/modelos', { ...auth, schema: { tags: ['Rastreio'], summary: 'SPPL Suporte Ativo — cria um modelo de e-mail (exige assunto e texto em inglês)', security: seg } }, async (req) => {
+  app.post('/api/rastreio/sppl/ativo/modelos', { ...operar, schema: { tags: ['Rastreio'], summary: 'SPPL Suporte Ativo — cria um modelo de e-mail (exige assunto e texto em inglês)', security: seg } }, async (req) => {
     const v = validarModelo(req.body); if (v.erro) throw new ErroHttp(400, v.erro);
     const id = slugModelo(req.body?.id || v.valor.nome); if (!id) throw new ErroHttp(400, 'Nome inválido para gerar o código do modelo.');
     const { rows } = await query(
@@ -334,7 +338,7 @@ export default async function rotasSpplAtivo(app) {
     return comEdicao(rows[0]);
   });
 
-  app.put('/api/rastreio/sppl/ativo/modelos/:id', { ...auth, schema: { tags: ['Rastreio'], summary: 'SPPL Suporte Ativo — salva um modelo (exige assunto e texto em inglês; marcadores validados)', security: seg } }, async (req) => {
+  app.put('/api/rastreio/sppl/ativo/modelos/:id', { ...operar, schema: { tags: ['Rastreio'], summary: 'SPPL Suporte Ativo — salva um modelo (exige assunto e texto em inglês; marcadores validados)', security: seg } }, async (req) => {
     const v = validarModelo(req.body); if (v.erro) throw new ErroHttp(400, v.erro);
     const { rows } = await query(
       `UPDATE sppl_ativo_modelos SET nome = $2, descricao_pt = $3, assunto_pt = $4, corpo_pt = $5, assunto_en = $6, corpo_en = $7, atualizado_em = now(), atualizado_por = $8
@@ -343,7 +347,7 @@ export default async function rotasSpplAtivo(app) {
     return comEdicao(rows[0]);
   });
 
-  app.post('/api/rastreio/sppl/ativo/modelos/:id/restaurar', { ...auth, schema: { tags: ['Rastreio'], summary: 'SPPL Suporte Ativo — "Voltar ao texto original": restaura um modelo de fábrica', security: seg } }, async (req) => {
+  app.post('/api/rastreio/sppl/ativo/modelos/:id/restaurar', { ...operar, schema: { tags: ['Rastreio'], summary: 'SPPL Suporte Ativo — "Voltar ao texto original": restaura um modelo de fábrica', security: seg } }, async (req) => {
     const { rows } = await query(
       `UPDATE sppl_ativo_modelos SET nome = fabrica->>'nome', descricao_pt = fabrica->>'descricao_pt', assunto_pt = fabrica->>'assunto_pt', corpo_pt = fabrica->>'corpo_pt',
               assunto_en = fabrica->>'assunto_en', corpo_en = fabrica->>'corpo_en', atualizado_em = now(), atualizado_por = $2
@@ -352,14 +356,14 @@ export default async function rotasSpplAtivo(app) {
     return comEdicao(rows[0]);
   });
 
-  app.post('/api/rastreio/sppl/ativo/modelos/:id/ativo', { ...auth, schema: { tags: ['Rastreio'], summary: 'SPPL Suporte Ativo — ativa ou desativa um modelo (`ativo: true|false`)', security: seg } }, async (req) => {
+  app.post('/api/rastreio/sppl/ativo/modelos/:id/ativo', { ...operar, schema: { tags: ['Rastreio'], summary: 'SPPL Suporte Ativo — ativa ou desativa um modelo (`ativo: true|false`)', security: seg } }, async (req) => {
     if (typeof req.body?.ativo !== 'boolean') throw new ErroHttp(400, 'Informe ativo: true ou false.');
     const { rows } = await query(`UPDATE sppl_ativo_modelos SET ativo = $2, atualizado_em = now(), atualizado_por = $3 WHERE id = $1 RETURNING ${COLUNAS_MODELO}`, [String(req.params.id).slice(0, 60), req.body.ativo, quem(req)]);
     if (!rows[0]) throw new ErroHttp(404, 'Modelo não encontrado.');
     return comEdicao(rows[0]);
   });
 
-  app.put('/api/rastreio/sppl/ativo/assinatura', { ...auth, schema: { tags: ['Rastreio'], summary: 'SPPL Suporte Ativo — define a assinatura padrão dos e-mails ({assinatura})', security: seg } }, async (req) => {
+  app.put('/api/rastreio/sppl/ativo/assinatura', { ...operar, schema: { tags: ['Rastreio'], summary: 'SPPL Suporte Ativo — define a assinatura padrão dos e-mails ({assinatura})', security: seg } }, async (req) => {
     const v = validarAssinatura(req.body?.assinatura); if (v.erro) throw new ErroHttp(400, v.erro);
     await query(`INSERT INTO config_disparos (chave, valor) VALUES ('sppl_ativo_assinatura', $1) ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor`, [v.valor]);
     return { assinatura: v.valor };
