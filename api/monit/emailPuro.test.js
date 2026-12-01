@@ -40,6 +40,32 @@ test('produtoPrincipal tira quantidade de frascos e upsells', () => {
   assert.equal(produtoPrincipal(null), '');
 });
 
+test('produtoPrincipal: só o nome do produto, com o nome oficial do catálogo quando houver', () => {
+  const cat = ['DigestFlow', 'NeuroMind Pro', 'NeuroRecall Pro', 'Memovance Pro', 'GlycoEden', 'Cognizil', 'Honey Flush', 'MindHoney 60 Pro', 'Night Calm', 'Flex Guard'];
+  const casos = {
+    'DigestFlow 6 Bottles (Upgrade) + DigestFlow 6 Bottles (Upgrade)': 'DigestFlow',
+    'M3 - NeuroMind Pro (6 Bottles)': 'NeuroMind Pro',
+    'M3 -  AFF - NeuroMind Pro (6 Bottles)': 'NeuroMind Pro',
+    'Neuro Mind Pro 6 Bottles (Last Chance)': 'NeuroMind Pro',
+    'NeuroRecall 12 Bottles (Upgrade)': 'NeuroRecall Pro',
+    'Memovance Pro VIP Upgrade 6 Bottles': 'Memovance Pro',
+    'MemoVance Pro - 6 Additional Bottles (Last chance)': 'Memovance Pro',
+    'Glyco Eden VIP Additional 6 Bottles': 'GlycoEden',
+    'Cognizil - VIP Upgrade 6 Bottles': 'Cognizil',
+    'Cognizil 3 Bottles (LastChance)': 'Cognizil',
+    'Honeyflush VIP Additional 3 Bottles': 'Honey Flush',
+    'Mind Honey 60 Pro 3 Bottles': 'MindHoney 60 Pro',
+    'NightCalm - 6 Bottles (Upgrade)': 'Night Calm',
+    '1 Flex Guard + 1 Night Calm + 1 Honey Flush (Upgrade)': 'Flex Guard',
+    ' + DigestFlow 6 Bottles (Last Chance)': 'DigestFlow',
+    'UP1A - MaxVitalize (12 Bottles)': 'MaxVitalize',   // fora do catálogo do teste: fica o nome limpo
+    'Nerve Box (Upgrade)': 'Nerve Box',
+    'Honeyflush Bundle 3 Bottles + Kit Free': 'Honey Flush',
+    'Bundle Blessed Kit (Upgrade)': 'Bundle Blessed Kit',
+  };
+  for (const [bruto, nome] of Object.entries(casos)) assert.equal(produtoPrincipal(bruto, cat), nome, bruto);
+});
+
 test('renderizar: campos do cliente em inglês e em português, com os "sem dado" de cada idioma', () => {
   const cheio = { nome: 'JOHN smith', numero_pedido: 'A1', produto: 'ProstaVive', rastreio_original: 'T123', link_rastreio: 'https://t.17track.net/pt#nums=T123', transportadora: 'USPS', endereco_entrega: '1 Main St', assinatura: 'Customer Care Team' };
   const modelo = 'Hi {nome}, order {pedido} ({produto}) via {transportadora} to {endereco}: {rastreio} {link_rastreio} — {assinatura}';

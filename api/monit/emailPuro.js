@@ -34,14 +34,25 @@ export function modeloDaSelecao(classes) {
   return { modelo: n ? melhor : MODELO_PADRAO, por_modelo: por };
 }
 
+const chaveProduto = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+
 /**
- * Produto principal, sem quantidade de frascos nem upsells: "6 Bottles ProstaVive + 2 Bottles X" → "ProstaVive". Vazio quando não sobra nada.
+ * Produto principal, só o nome: "6 Bottles ProstaVive + 2 Bottles X" → "ProstaVive"; "DigestFlow 6 Bottles (Upgrade)" → "DigestFlow";
+ * "M3 - NeuroMind Pro (6 Bottles)" → "NeuroMind Pro". Tira código da oferta (M3, UP1A, DS1.1A, AFF), parênteses, quantidade e
+ * VIP/Upgrade/Additional/Last Chance. Com `catalogo` (nomes da tabela produtos), devolve o nome oficial — mesma regra da aba Rastreio
+ * (chave igual, ou chave + "pro": "NeuroRecall" → "NeuroRecall Pro"); fora do catálogo, fica o nome limpo. Vazio quando não sobra nada.
  */
-export function produtoPrincipal(texto) {
-  let s = String(texto ?? '').split(/\s\+\s/)[0];
+export function produtoPrincipal(texto, catalogo = []) {
+  let s = String(texto ?? '').split(/\s\+\s/).map((x) => x.trim()).find(Boolean) ?? '';
   s = s.replace(/^\s*\d+\s*(?:x|×)?\s*(?:bottles?|frascos?|bottle|units?|unidades?|pack|packs)?(?:\s+of)?\s+/i, '');
-  s = s.replace(/\(?\b\d+\s*(?:bottles?|frascos?|units?|unidades?)\b\)?/gi, '').replace(/\s*[-–—,]\s*$/, '');
-  return s.replace(/\s{2,}/g, ' ').trim();
+  s = s.replace(/^\s*(?:(?:[A-Za-z]{1,4}\d+(?:\.\d+)?[A-Za-z]?|AFF)\s*[-:]?\s+)+/, '').replace(/^\s*special offer\s+/i, '');
+  s = s.replace(/\([^()]*\)/g, ' ');
+  s = s.replace(/\s*[-–—:]?\s*(?:\b\d+\s*(?:\+\s*\d+\s*)?(?:additional\s+)?(?:bottles?|potes?|frascos?|units?|unidades?|b)\b|\bvip\b|\badditional\b|\bupgrade\b|\blast\s*chance\b|\blastchance\b).*$/i, '');
+  s = s.replace(/(?<=\S)\s+bundle\b.*$/i, '');   // "Honeyflush Bundle" → "Honeyflush"; "Bundle Blessed Kit" é o nome do kit e fica
+  s = s.replace(/\s*[-–—,:]\s*$/, '').replace(/\s{2,}/g, ' ').trim();
+  const k = chaveProduto(s);
+  const oficial = k && catalogo.filter((n) => [k, k + 'pro'].includes(chaveProduto(n))).sort((a, b) => a.length - b.length)[0];
+  return oficial || s;
 }
 
 /** Valores dos campos entre chaves para UM cliente. Em português, os "sem dado" viram cliente / a transportadora / (endereço cadastrado) / seu produto. */

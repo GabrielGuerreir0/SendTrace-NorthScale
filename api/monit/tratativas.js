@@ -13,6 +13,15 @@ import { produtoPrincipal } from './emailPuro.js';
 
 const MAX_PEDIDOS = 1000;
 
+/** Nomes oficiais do catálogo (tabela produtos), para o {produto} sair "DigestFlow" e não "DigestFlow 6 Bottles (Upgrade)". Guardado 10 min. */
+let CATALOGO = { em: 0, nomes: [] };
+export async function nomesCatalogo(q = query) {
+  if (Date.now() - CATALOGO.em < 10 * 60_000) return CATALOGO.nomes;
+  const { rows } = await q(`SELECT nome FROM produtos WHERE slug <> '*' AND ativo`);
+  CATALOGO = { em: Date.now(), nomes: rows.map((r) => r.nome) };
+  return CATALOGO.nomes;
+}
+
 /**
  * Acha (ou cria) o ticket do Suporte Ativo de UM pedido, dentro da transação `cli`. Ticket normal ou avulso aberto é reaproveitado; pedido sem ticket ganha um
  * (`criado_pelo_monit = true`) com e-mail/nome/produto do Monitoramento (e-mail que o ticket já tinha vazio é completado). Devolve `{ d, tk, criado }` ou null
@@ -32,7 +41,7 @@ export async function garantirTicket(cli, id, por) {
     ({ rows: [tk] } = await cli.query(
       `INSERT INTO sppl_ativo_tickets (transacao_id, numero_pedido, email, nome, produto, plataforma, fulfillment, transportadora, rastreio_original, link_rastreio, motivo_problema, selecionado_por, criado_pelo_monit)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true) ON CONFLICT DO NOTHING RETURNING id`,
-      [id, d.pedido, d.email, d.nome, produtoPrincipal(d.produto) || d.produto, d.plataforma, d.provedor, d.transportadora ?? d.carrier_code, d.tracking_number, d.link_rastreio ?? d.tracking_url, motivo, por]));
+      [id, d.pedido, d.email, d.nome, produtoPrincipal(d.produto, await nomesCatalogo((s, p) => cli.query(s, p))) || d.produto, d.plataforma, d.provedor, d.transportadora ?? d.carrier_code, d.tracking_number, d.link_rastreio ?? d.tracking_url, motivo, por]));
     if (!tk) ({ rows: [tk] } = await cli.query(`SELECT id, email FROM sppl_ativo_tickets WHERE transacao_id = $1 AND status_ticket <> 'fechado'`, [id]));
     else {
       criado = true;

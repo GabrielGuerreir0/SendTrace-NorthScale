@@ -15,7 +15,7 @@ import { marcadorInvalido } from '../sppl/ativoModelos.js';
 import { contatosAnteriores } from '../sppl/ativoAvulso.js';
 import { assinaturaAtual, buscarContatos, enxutos } from '../sppl/ativoBusca.js';
 import { CLASSE_POR_CHAVE } from './classes.js';
-import { garantirTicket, registrar } from './tratativas.js';
+import { garantirTicket, nomesCatalogo, registrar } from './tratativas.js';
 import { MODELOS_ORDEM, modeloDaSelecao, produtoPrincipal, renderizar } from './emailPuro.js';
 
 const LINK17 = (n) => `https://t.17track.net/pt#nums=${n}`;
@@ -50,9 +50,9 @@ export async function carregarPedidos(ids) {
             coalesce(nullif(m.transportadora, ''), nullif(p.carrier_code, '')) AS transportadora, coalesce(nullif(m.endereco, ''), nullif(p.endereco_entrega, '')) AS endereco_entrega
        FROM rastreio_pedidos p LEFT JOIN disparos_pos_venda dv ON dv.transacao_id = p.transacao_id LEFT JOIN rastreio_cliente_fulfillment cf ON cf.transacao_id = p.transacao_id LEFT JOIN monit_pedidos m ON m.transacao_id = p.transacao_id
       WHERE p.transacao_id = ANY($1::text[])`, [ids]);
-  const por = new Map(rows.map((r) => [r.pedido_id, r]));
+  const por = new Map(rows.map((r) => [r.pedido_id, r])), catalogo = await nomesCatalogo();
   return ids.map((id) => por.get(id)).filter(Boolean).map((r) => ({
-    ...r, email: String(r.email ?? '').trim().toLowerCase() || null, produto: produtoPrincipal(r.produto_bruto) || null,
+    ...r, email: String(r.email ?? '').trim().toLowerCase() || null, produto: produtoPrincipal(r.produto_bruto, catalogo) || null,
     link_rastreio: r.link_rastreio ?? (r.rastreio ? LINK17(r.rastreio) : null), classe_nome: CLASSE_POR_CHAVE[r.classe]?.nome ?? null,
   }));
 }
