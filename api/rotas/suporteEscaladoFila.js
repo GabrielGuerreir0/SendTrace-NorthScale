@@ -36,6 +36,13 @@ const FILTROS_SQL = {
 };
 const ABERTO_SQL = `(s.status IN ${ABERTOS} AND ${ENCERRADO_NA_FICHA})`;
 /* 143: ticket iniciado pela equipe ("Novo ticket") × aberto pelo cliente. Os demais valores de s.origem (NULL, pos_forms_30d, sppl) contam como 'cliente'. */
+/* A vez do agente na FILA ("2º e-mail em diante") = o último e-mail do cliente é posterior à última resposta do agente, SEM olhar `pede_resposta`.
+ * A classificação da IA erra (≈16% dos e-mails viram "não pede resposta", inclusive "aceito o reembolso parcial") e escondia o caso da aba (04/12, Klebson).
+ * Só o SLA (v_sla_suporte_escalado, migração 139) continua ignorando e-mail "não pede". Mesma regra de SITUACAO_FILA_SQL e do KPI da equipe. */
+const VEZ_FILA_SQL = `(s.ultimo_email_cliente_em > coalesce(s.ultima_resposta_agente_em, '-infinity'::timestamptz))`;
+/* Espera da vez do agente: a do SLA quando a view conta; senão (e-mail marcado "não pede") parte do último e-mail do cliente, também em minutos de turno. */
+const ESPERA_VEZ_SQL = `coalesce(v.vez_agente_min, GREATEST(0::numeric, email_ia.minutos_sla(s.ultimo_email_cliente_em, now(), s.board_id)
+                                        - email_ia.minutos_pausados(s.id, s.ultimo_email_cliente_em, now(), s.board_id)))`;
 export const ORIGEM_TICKET_SQL = `(CASE WHEN s.origem = 'equipe' THEN 'equipe' ELSE 'cliente' END)`;
 
 /* Situação na fila (pedido da Késsia, 20/10): a pergunta única "o ticket está na fila ou fora dela?". Mesma regra da lista e do relatório.
@@ -128,10 +135,10 @@ export default async function rotasSuporteEscaladoFila(app) {
                 fi.responsavel_board_id AS responsavel_logistica_id, fi.status_ajuda, fi.quantidade_reenvio, fi.percentual_reembolso,
                 fi.chargeback_em, fi.ticket_reaberto_em,
                 (SELECT a.para_board_id FROM email_ia.suporte_escalado_ajuda a WHERE a.suporte_escalado_id = s.id ORDER BY a.criado_em DESC LIMIT 1) AS ajuda_para_id,
-                CASE WHEN NOT ${ABERTO_SQL} THEN 'outros' WHEN s.primeira_resposta_agente_em IS NULL THEN 'primeiro' WHEN v.vez_do_agente THEN 'segundo' ELSE 'outros' END AS fila,
+                CASE WHEN NOT ${ABERTO_SQL} THEN 'outros' WHEN s.primeira_resposta_agente_em IS NULL THEN 'primeiro' WHEN ${VEZ_FILA_SQL} THEN 'segundo' ELSE 'outros' END AS fila,
                 ${ABERTO_SQL} AS em_aberto, ${SITUACAO_FILA_SQL} AS situacao_fila, ${MOTIVO_FORA_FILA_SQL} AS motivo_fora_fila,
                 v.meta_min, v.pausado,
-                CASE WHEN NOT ${ABERTO_SQL} THEN NULL WHEN s.primeira_resposta_agente_em IS NULL THEN v.primeira_resposta_min WHEN v.vez_do_agente THEN v.vez_agente_min END AS espera_min
+                CASE WHEN NOT ${ABERTO_SQL} THEN NULL WHEN s.primeira_resposta_agente_em IS NULL THEN v.primeira_resposta_min WHEN ${VEZ_FILA_SQL} THEN ${ESPERA_VEZ_SQL} END AS espera_min
            FROM email_ia.suporte_escalado s
            LEFT JOIN email_ia.v_sla_suporte_escalado v ON v.caso_id = s.id
            LEFT JOIN email_ia.emails e ON e.id = s.email_id
@@ -140,7 +147,7 @@ export default async function rotasSuporteEscaladoFila(app) {
           WHERE ${filtroCasos}
           ORDER BY ${ABERTO_SQL} DESC,
                    (CASE WHEN v.meta_min IS NULL THEN 1 ELSE 0 END),
-                   (v.meta_min - coalesce(CASE WHEN s.primeira_resposta_agente_em IS NULL THEN v.primeira_resposta_min WHEN v.vez_do_agente THEN v.vez_agente_min END, 0)) ASC,
+                   (v.meta_min - coalesce(CASE WHEN s.primeira_resposta_agente_em IS NULL THEN v.primeira_resposta_min WHEN ${VEZ_FILA_SQL} THEN ${ESPERA_VEZ_SQL} END, 0)) ASC,
                    s.criado_em ASC
           LIMIT ${LIMITE + 1}`,
         valoresCasos,
@@ -148,7 +155,7 @@ export default async function rotasSuporteEscaladoFila(app) {
       // Contagens dos cartões: sempre do board inteiro em aberto, não mudam com busca/filtro.
       memo(`${chave}:resumo`, 10_000, () => query(
         `SELECT count(*) FILTER (WHERE s.primeira_resposta_agente_em IS NULL)::int AS primeira,
-                count(*) FILTER (WHERE s.primeira_resposta_agente_em IS NOT NULL AND v.vez_do_agente)::int AS segunda
+                count(*) FILTER (WHERE s.primeira_resposta_agente_em IS NOT NULL AND ${VEZ_FILA_SQL})::int AS segunda
            FROM email_ia.suporte_escalado s
            LEFT JOIN email_ia.v_sla_suporte_escalado v ON v.caso_id = s.id
            LEFT JOIN email_ia.suporte_escalado_ficha fi ON fi.suporte_escalado_id = s.id
