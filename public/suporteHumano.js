@@ -3,7 +3,7 @@
  * Página própria no menu, separada do Suporte Escalado (Kanban): usa os MESMOS casos (email_ia.suporte_escalado), só que vistos pelo que está pendente de
  * resposta do agente, não pela coluna do card. O agente vê só o próprio board; administrador e gestor (papel do Suporte Escalado) veem todos.
  */
-import { $, api, kpiCard, renderTabela, botaoCopiar, debounce, baixarCsv } from './emailComum.js';
+import { $, api, kpiCard, renderTabela, botaoCopiar, debounce, baixarCsv, tagPlataforma } from './emailComum.js';
 import { n, dataHora } from './format.js';
 import { abrirDetalheEscalado, abrirNoWebmail, ROTULO_TAG, etiquetaTier, rotuloDe, obterOpcoes } from './emailSuporteEscalado.js';
 import { botaoNovoTicket } from './suporteHumanoNovoTicket.js';
@@ -632,7 +632,7 @@ function renderFila() {
   const cab = tabela.createTHead().insertRow();
   const titulos = interna
     ? ['Tipo', 'E-mail do cliente', 'Assunto', 'Pedido por', 'Para', 'O que fazer', 'Desde']
-    : ['Nº', 'E-mail do cliente', 'Assunto', 'Motivo', 'Detalhamento do motivo', 'Status do ticket', 'Situação na fila', 'Prioridade', 'Tier', 'Tempo para responder', 'Agente responsável'];
+    : ['Nº', 'E-mail do cliente', 'Plataforma', 'Assunto', 'Motivo', 'Detalhamento do motivo', 'Status do ticket', 'Situação na fila', 'Prioridade', 'Tier', 'Tempo para responder', 'Agente responsável'];
   if (podeSelecionar) {
     const th = document.createElement('th');
     const todosMarcados = linhas.length > 0 && linhas.every((c) => selecionados.has(c.id));
@@ -685,6 +685,7 @@ function renderFila() {
     : [
       { render: (c) => `#${c.id}` },
       { render: celulaEmail },
+      { render: (c) => (c.plataforma_venda ? tagPlataforma(c.plataforma_venda) : '—') },   // 09/12 (Lucas): tag colorida da plataforma de venda, visível antes de abrir o ticket
       { classe: 'esc-fila-assunto', render: (c) => c.assunto || '—' },
       { render: (c) => `${ROTULO_TAG[c.tag_motivo] || '—'}${c.ticket_reaberto_em ? ' · 🔁 reaberto' : ''}` },
       { render: (c) => c.detalhamento_motivo || '—' },

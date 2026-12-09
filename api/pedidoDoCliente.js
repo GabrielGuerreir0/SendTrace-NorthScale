@@ -23,3 +23,21 @@ export async function pedidoDoCliente(email) {
   ).catch(() => ({ rows: [] }));
   return rows[0] ?? null;
 }
+
+/**
+ * Plataforma da compra mais recente de CADA e-mail, em lote (uma consulta, pelo índice lower(email)) — a mesma regra da ficha (`pedidoDoCliente`), para a
+ * lista do Suporte Humano e os cards do Kanban mostrarem a tag da plataforma antes de abrir o ticket (pedido do Lucas, 09/12/2026).
+ * Devolve Map(email em minúsculas → plataforma em minúsculas); e-mail sem compra identificada fica de fora. Erro de banco vira Map vazio (a tela só fica sem a tag).
+ */
+export async function plataformasPorEmail(emails) {
+  const lista = [...new Set((emails ?? []).filter(Boolean).map((e) => String(e).toLowerCase()))];
+  if (!lista.length) return new Map();
+  const { rows } = await query(
+    `SELECT DISTINCT ON (lower(email)) lower(email) AS email, lower(btrim(plataforma)) AS plataforma
+       FROM disparos_pos_venda
+      WHERE lower(email) = ANY($1) AND transacao_id IS NOT NULL AND btrim(plataforma) NOT IN ('', 'teste')
+      ORDER BY lower(email), criado_em DESC`,
+    [lista],
+  ).catch(() => ({ rows: [] }));
+  return new Map(rows.map((r) => [r.email, r.plataforma]));
+}

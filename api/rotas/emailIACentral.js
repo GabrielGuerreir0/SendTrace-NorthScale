@@ -43,7 +43,16 @@
 import { pool, query } from '../../server/db.js';
 
 import { ErroHttp } from '../comum.js';
-import { pedidoDoCliente } from '../pedidoDoCliente.js';
+import { pedidoDoCliente, plataformasPorEmail } from '../pedidoDoCliente.js';
+
+/** 09/12: card do Kanban sem pedido ligado pelo e-mail original ainda mostra a plataforma da compra do cliente (busca em lote pelo e-mail do ticket). */
+async function comPlataformaDaVenda(itens) {
+  const semPlataforma = itens.filter((i) => !i.plataforma_pedido && i.remetente_email);
+  if (!semPlataforma.length) return itens;
+  const mapa = await plataformasPorEmail(semPlataforma.map((i) => i.remetente_email));
+  for (const i of semPlataforma) i.plataforma_pedido = mapa.get(String(i.remetente_email).toLowerCase()) ?? null;
+  return itens;
+}
 import {
   filtroEmails, filtroTickets, condicaoProdutoLoja, condicaoPeriodo, resolverEmailsProdutoLoja,
 } from '../filtrosEmailIA.js';
@@ -1546,7 +1555,7 @@ export default async function rotasEmailIACentral(app) {
       board,
       colunas: colunasRes.rows,
       kpis: Object.fromEntries(kpisRes.rows.map((r) => [r.status, r.total])),
-      itens: itensRes.rows,
+      itens: await comPlataformaDaVenda(itensRes.rows),
       transicoes: transicoesRes.rows,
       movimentos_diarios: movimentosRes.rows,
       resumo_movimentos: {

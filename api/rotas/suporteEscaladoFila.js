@@ -12,6 +12,7 @@
 import { query } from '../../server/db.js';
 import { ErroHttp } from '../comum.js';
 import { memo } from '../cacheCurto.js';
+import { plataformasPorEmail } from '../pedidoDoCliente.js';
 import { lerPeriodo, descreverPeriodo } from '../periodo.js';
 
 const ABERTOS = "('pendente', 'iniciado', 'lead_respondeu', 'esperando_resposta', 'em_analise', 'pendente_consulta', 'pendente_recorrencia')";
@@ -215,6 +216,9 @@ export default async function rotasSuporteEscaladoFila(app) {
       restante_min: c.meta_min != null && c.espera_min != null ? Math.round(Number(c.meta_min) - Number(c.espera_min)) : null,
       espera_min: c.espera_min != null ? Math.round(Number(c.espera_min)) : null,
     }));
+    // 09/12: plataforma da compra de cada cliente (tag colorida na lista, antes de abrir o ticket) — uma consulta em lote pelos e-mails da lista.
+    const plataformas = await plataformasPorEmail(casos.map((c) => c.remetente_email));
+    for (const c of casos) c.plataforma_venda = plataformas.get(String(c.remetente_email ?? '').toLowerCase()) ?? null;
     const sla = (primeira) => {
       const l = slaRes.rows.find((x) => x.primeira === primeira);
       return { media_min: l && l.media_min != null ? Math.round(Number(l.media_min)) : null, medidas: l?.medidas ?? 0, dentro: l?.dentro ?? 0 };
