@@ -14,6 +14,9 @@ let acionado = false;
 async function reservarProxima() {
   // Reenvia o que ficou "enviando" por mais de 5 min (processo caiu no meio) e pega a próxima da fila sem disputar com outra instância.
   await query(`UPDATE email_ia.respostas_fila SET status = 'fila' WHERE status = 'enviando' AND proxima_tentativa_em < now() - interval '5 minutes'`);
+  // Migração 150: a resposta agendada vira "fila" quando chega a hora e segue o caminho normal. O UPDATE é atômico, então editar/cancelar (que exigem
+  // status = 'agendado' e hora futura) e o envio nunca valem ao mesmo tempo para a mesma linha.
+  await query(`UPDATE email_ia.respostas_fila SET status = 'fila', proxima_tentativa_em = now() WHERE status = 'agendado' AND agendado_para <= now()`);
   const { rows } = await query(
     `UPDATE email_ia.respostas_fila SET status = 'enviando', tentativas = tentativas + 1, proxima_tentativa_em = now()
       WHERE id = (SELECT id FROM email_ia.respostas_fila WHERE status = 'fila' AND proxima_tentativa_em <= now()

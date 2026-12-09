@@ -210,6 +210,7 @@ export default async function rotasSuporteEscaladoFicha(app) {
   const TIPOS_ANEXO = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp']);
   const MAX_BYTES_ANEXOS = 10 * 1024 * 1024;
   const MAX_ARQUIVOS = 5;
+  const MINUTOS_AGENDAMENTO = [30, 60, 90, 120];   // 150: tempos fixos do "Agendar envio" (30 min, 1 h, 1 h 30, 2 h)
 
   /* ═══════════════════════  GET /api/suporte-escalado/opcoes  ═════════════════ */
   app.get('/api/suporte-escalado/opcoes', {
@@ -326,6 +327,7 @@ export default async function rotasSuporteEscaladoFicha(app) {
           assunto: { type: 'string', maxLength: 300 },
           para_email: { type: 'string', maxLength: 320 },
           anexos: { type: 'array', maxItems: MAX_ARQUIVOS, items: { type: 'integer' } },   // ids de /anexos-envio
+          agendar_em_min: { type: 'integer', enum: MINUTOS_AGENDAMENTO },   // 09/12 (Késsia): em vez de enviar já, sai daqui a 30 min / 1 h / 1 h 30 / 2 h
         },
       },
     },
@@ -369,15 +371,64 @@ export default async function rotasSuporteEscaladoFicha(app) {
       if (Number(somaAnexos.bytes) > MAX_BYTES_ANEXOS) throw new ErroHttp(413, 'Os anexos passam de 10 MB no total.');
     }
     const messageId = `<${randomUUID()}@${dominioDeEnvio()}>`;
+    // Agendada: entra como 'agendado' com a hora marcada e não aciona o envio; o ciclo de respostasFila.js a promove quando chegar a hora.
+    const minutos = req.body.agendar_em_min ?? null;
     const { rows: [novo] } = await query(
-      `INSERT INTO email_ia.respostas_fila (caso_id, board_id, para_email, assunto, texto, message_id, criado_por)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, criado_em`,
-      [c.id, c.board_id, para, req.body.assunto?.trim() || null, texto, messageId, nomeDe(req)],
+      `INSERT INTO email_ia.respostas_fila (caso_id, board_id, para_email, assunto, texto, message_id, criado_por, status, agendado_para, proxima_tentativa_em)
+       VALUES ($1, $2, $3, $4, $5, $6, $7,
+               CASE WHEN $8::int IS NULL THEN 'fila' ELSE 'agendado' END,
+               CASE WHEN $8::int IS NULL THEN NULL ELSE now() + make_interval(mins => $8::int) END,
+               CASE WHEN $8::int IS NULL THEN now() ELSE now() + make_interval(mins => $8::int) END)
+       RETURNING id, criado_em, agendado_para`,
+      [c.id, c.board_id, para, req.body.assunto?.trim() || null, texto, messageId, nomeDe(req), minutos],
     );
     if (idsAnexos.length) await query(`UPDATE email_ia.respostas_anexos SET fila_id = $1 WHERE id = ANY($2) AND caso_id = $3 AND fila_id IS NULL`, [novo.id, idsAnexos, c.id]);
     invalidar();
-    acionarEnvio(req.log);
-    return resposta.code(202).send({ id: novo.id, message_id: messageId, enviado_em: novo.criado_em });
+    if (minutos === null) acionarEnvio(req.log);
+    return resposta.code(202).send({ id: novo.id, message_id: messageId, enviado_em: novo.criado_em, agendado_para: novo.agendado_para });
+  });
+
+  /* ═══════════════════  edição e cancelamento de resposta agendada  ═══════════════════
+     Só vale enquanto a linha está 'agendado' E a hora ainda não chegou: o UPDATE condicional é a trava, então se o envio já pegou a resposta
+     (ou ela já foi cancelada/editada por outro agente) o rowCount é 0 e a tela recebe 409 em vez de mexer no que já saiu. */
+  app.put('/api/suporte-escalado/:id/envios/:envioId', {
+    onRequest: [app.exigirSessao],
+    schema: {
+      tags: ['Central de E-mail IA'], summary: 'Edita o texto de uma resposta agendada (antes de sair)', security: [{ bearerAuth: [] }],
+      params: { type: 'object', required: ['id', 'envioId'], properties: { id: { type: 'integer' }, envioId: { type: 'integer' } } },
+      body: { type: 'object', required: ['texto'], additionalProperties: false, properties: { texto: { type: 'string', maxLength: 8000 } } },
+    },
+  }, async (req) => {
+    await exigirEscrita(req, req.params.id);
+    const texto = req.body.texto.trim();
+    if (!texto) throw new ErroHttp(400, 'Escreva a resposta.');
+    const { rows: [ag] } = await query(
+      `UPDATE email_ia.respostas_fila SET texto = $3
+        WHERE id = $1 AND caso_id = $2 AND status = 'agendado' AND agendado_para > now()
+        RETURNING id, agendado_para`,
+      [req.params.envioId, req.params.id, texto],
+    );
+    if (!ag) throw new ErroHttp(409, 'Esta resposta já saiu ou foi cancelada — não dá mais para editar.');
+    invalidar();
+    return { ok: true, agendado_para: ag.agendado_para };
+  });
+
+  app.post('/api/suporte-escalado/:id/envios/:envioId/cancelar', {
+    onRequest: [app.exigirSessao],
+    schema: {
+      tags: ['Central de E-mail IA'], summary: 'Cancela uma resposta agendada (antes de sair)', security: [{ bearerAuth: [] }],
+      params: { type: 'object', required: ['id', 'envioId'], properties: { id: { type: 'integer' }, envioId: { type: 'integer' } } },
+    },
+  }, async (req) => {
+    await exigirEscrita(req, req.params.id);
+    const { rowCount } = await query(
+      `UPDATE email_ia.respostas_fila SET status = 'cancelado'
+        WHERE id = $1 AND caso_id = $2 AND status = 'agendado' AND agendado_para > now()`,
+      [req.params.envioId, req.params.id],
+    );
+    if (!rowCount) throw new ErroHttp(409, 'Esta resposta já saiu ou foi cancelada — não dá mais para cancelar.');
+    invalidar();
+    return { ok: true };
   });
 
   /* ═══════════════════  GET /api/suporte-escalado/:id/envios  ═══════════════════
@@ -388,9 +439,9 @@ export default async function rotasSuporteEscaladoFicha(app) {
   }, async (req) => {
     await exigirLeitura(req, req.params.id);
     const { rows } = await query(
-      `SELECT id, para_email, assunto, texto, status, erro, criado_em, criado_por
+      `SELECT id, para_email, assunto, texto, status, erro, criado_em, criado_por, agendado_para
          FROM email_ia.respostas_fila
-        WHERE caso_id = $1 AND (status IN ('fila', 'enviando') OR (status = 'falhou' AND criado_em > now() - interval '48 hours'))
+        WHERE caso_id = $1 AND (status IN ('fila', 'enviando', 'agendado') OR (status = 'falhou' AND criado_em > now() - interval '48 hours'))
         ORDER BY criado_em`,
       [req.params.id],
     );

@@ -3,8 +3,8 @@
  * filtros, ficha do pedido com a linha do tempo do 17Track, e (módulos à parte) tratativas e prazos. SEMPRE em português.
  * Os textos de negócio (nomes, "como tratar", urgência) vêm da API (`/api/rastreio/monit/config`): a tela não os repete. Todo texto da API entra por textContent.
  */
-import { api as apiBase, montarPaginacao } from './emailComum.js';
-import { el, fmtData, fmtDataHora, fmtValor, rotPlataforma, campoSelect, campoTexto, criarJanela, selo, mensagem } from './spplComum.js';
+import { api as apiBase, montarPaginacao, tagPlataforma } from './emailComum.js';
+import { el, fmtData, fmtDataHora, fmtValor, campoSelect, campoTexto, criarJanela, selo, mensagem } from './spplComum.js';
 import { desenharJornada } from './monitJornada.js';
 
 const BASE = '/api/rastreio/monit';
@@ -212,7 +212,7 @@ const hora = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-dig
 const grupoDe = (id) => estado.cfg.grupos.find((g) => g.id === id);
 const classeDe = (k) => estado.cfg.classes.find((c) => c.chave === k);
 const rotFul = (f) => estado.cfg.rotulo_fulfillment[String(f || '').toLowerCase()] ?? f ?? '—';
-const rotPlat = (p) => (p ? rotPlataforma(p) : 'Não identificada');
+const rotPlat = (p) => (p ? tagPlataforma(p) : 'Não identificada');   // 09/12 (Késsia): tag colorida; devolve um elemento (celula e campo aceitam)
 const seguro = (url) => (typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null);
 function link(texto, url) { const u = seguro(url); if (!u) return el('span', texto ?? '—'); const a = el('a', texto); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; }
 

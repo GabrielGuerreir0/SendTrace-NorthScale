@@ -9,7 +9,7 @@
  */
 import {
   $, api, debounce, kpiCard, paginar, montarPaginacao, botaoCopiar, abrirFicha,
-  tooltip, renderTabela, rotularPlataforma,
+  tooltip, renderTabela, rotularPlataforma, tagPlataforma,
 } from './emailComum.js';
 import { n, relativo, dataHora, duracaoH } from './format.js';
 import { desenharColunas } from './charts.js';
@@ -727,7 +727,7 @@ function montarAtendimento(item, botaoTelaCheia) {
   const raiz = document.createElement('div');
   raiz.className = 'esc-atend';
   const ABAS = [['tudo', 'Tudo'], ['humano', 'Atendimento humano'], ['ia', 'Atendimento IA'], ['historico', 'Histórico do ticket']];   // 4º momento, item 3: "Tudo" é a primeira e já abre nela
-  const PAPEIS = { humano: ['cliente', 'agente', 'falha'], ia: ['cliente', 'ia', 'boasvindas', 'sistema'], tudo: null };
+  const PAPEIS = { humano: ['cliente', 'agente', 'falha', 'agendada'], ia: ['cliente', 'ia', 'boasvindas', 'sistema'], tudo: null };
   let aba = 'tudo';
   let itens = [];
   let carregado = false;
@@ -749,14 +749,22 @@ function montarAtendimento(item, botaoTelaCheia) {
   caixa.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); compor.requestSubmit(); } });
   const para = document.createElement('select'); para.hidden = true;
   const enviar = document.createElement('button'); enviar.type = 'submit'; enviar.className = 'btn btn-forte'; enviar.textContent = 'Responder';
+  // 09/12 (Késsia): "Agendar envio" com tempos fixos. A resposta fica pendente no ticket (balão com Editar/Cancelar) e sai sozinha na hora marcada (API: agendar_em_min).
+  const agendar = document.createElement('select'); agendar.className = 'esc-atend-agendar'; agendar.title = 'Agendar o envio desta resposta'; agendar.setAttribute('aria-label', 'Agendar envio');
+  for (const [v, r] of [['', '⏰ Agendar envio…'], ['30', 'Daqui a 30 min'], ['60', 'Daqui a 1 h'], ['90', 'Daqui a 1 h 30'], ['120', 'Daqui a 2 h']]) {
+    const o = document.createElement('option'); o.value = v; o.textContent = r; agendar.append(o);
+  }
+  let editandoId = null;   // id da resposta agendada cujo texto está na caixa para edição
+  const cancelarEdicao = document.createElement('button'); cancelarEdicao.type = 'button'; cancelarEdicao.className = 'btn'; cancelarEdicao.textContent = 'Cancelar edição'; cancelarEdicao.hidden = true;
   const rodape = document.createElement('div'); rodape.className = 'esc-atend-compor-rodape';
-  rodape.append(para, contador, enviar);
+  rodape.append(para, contador, cancelarEdicao, agendar, enviar);
   // Bloqueio: o botão só libera com as Propriedades completas e salvas (o servidor também confere).
   const avisoProp = document.createElement('p'); avisoProp.className = 'esc-atend-bloqueio'; avisoProp.hidden = true; avisoProp.style.cssText = 'margin:6px 0 0;font-size:.85em;color:var(--alerta,#b45309)';
   const atualizarBloqueio = () => {
     const faltam = item._propsFaltam;
     const bloqueia = Array.isArray(faltam) && faltam.length > 0;
     enviar.disabled = bloqueia; enviar.title = bloqueia ? 'Preencha e salve as Propriedades para responder' : '';
+    agendar.disabled = bloqueia;
     avisoProp.hidden = !bloqueia;
     if (bloqueia) avisoProp.textContent = `🔒 Para responder o cliente, preencha e salve as Propriedades do ticket. Faltam: ${faltam.join(', ')}.`;
   };
@@ -876,12 +884,29 @@ function montarAtendimento(item, botaoTelaCheia) {
     painel.replaceChildren(...visiveis.map((i) => i.b.cloneNode(true)));
     // O botão "Tentar de novo" vive no balão; o clone perde o evento, então religa pelos dados do item.
     painel.querySelectorAll('[data-reenviar]').forEach((btn) => btn.addEventListener('click', () => reenviar(Number(btn.dataset.reenviar))));
+    painel.querySelectorAll('[data-cancelar]').forEach((btn) => btn.addEventListener('click', () => cancelarAgendada(Number(btn.dataset.cancelar))));
+    painel.querySelectorAll('[data-editar]').forEach((btn) => btn.addEventListener('click', () => {
+      const texto = btn.closest('.ch-balao')?.dataset.agendadaTexto ?? '';
+      editarAgendada(Number(btn.dataset.editar), texto);
+    }));
     painel.scrollTop = painel.scrollHeight;
   }
 
   /** Respostas ainda saindo aparecem como enviadas (o envio é em segundo plano); as que falharam 3 vezes ganham aviso e botão. */
   function itensDeEnvio(envios) {
     return envios.map((e) => {
+      if (e.status === 'agendado') {
+        // 09/12: resposta agendada — ainda não saiu; dá para editar o texto ou cancelar até a hora marcada.
+        const hora = new Date(e.agendado_para).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        const b = balaoConversa('agente', `⏰ Agendada para ${hora} (${e.para_email})`, e.texto, e.criado_em);
+        const acoesAg = document.createElement('div'); acoesAg.className = 'esc-atend-agendada-acoes';
+        const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'btn'; ed.textContent = 'Editar'; ed.dataset.editar = String(e.id);
+        const ca = document.createElement('button'); ca.type = 'button'; ca.className = 'btn'; ca.textContent = 'Cancelar envio'; ca.dataset.cancelar = String(e.id);
+        acoesAg.append(ed, ca);
+        b.querySelector('.ch-balao-corpo').append(acoesAg);
+        b.dataset.agendadaTexto = e.texto;
+        return { papel: 'agendada', t: new Date(e.criado_em), b };
+      }
       if (e.status === 'falhou') {
         const b = balaoConversa('falha', `⚠ Não foi enviada (${e.para_email})`, e.texto, e.criado_em);
         const aviso = document.createElement('p');
@@ -936,21 +961,57 @@ function montarAtendimento(item, botaoTelaCheia) {
     carregar();
   }
 
-  compor.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  /* ── 09/12 (Késsia): respostas agendadas — editar o texto e cancelar antes de sair ── */
+  function sairEdicao() {
+    editandoId = null;
+    caixa.value = ''; contador.textContent = '0/8000';
+    enviar.textContent = 'Responder'; agendar.hidden = false; cancelarEdicao.hidden = true;
+  }
+  function editarAgendada(envioId, texto) {
+    if (caixa.value.trim() && !window.confirm('A caixa de resposta tem um texto que ainda não foi enviado. Substituir pelo texto da resposta agendada?')) return;
+    editandoId = envioId;
+    caixa.value = texto; contador.textContent = `${texto.length}/8000`;
+    enviar.textContent = 'Salvar edição'; agendar.hidden = true; cancelarEdicao.hidden = false;
+    caixa.focus();
+  }
+  cancelarEdicao.addEventListener('click', sairEdicao);
+  async function cancelarAgendada(envioId) {
+    if (!window.confirm('Cancelar o envio desta resposta? O cliente não vai recebê-la.')) return;
+    const { ok, dados } = await api(`/api/suporte-escalado/${item.id}/envios/${envioId}/cancelar`, { metodo: 'POST', corpo: {} });
+    if (!ok) window.alert(dados?.erro ?? dados?.detail ?? dados?.message ?? 'Não consegui cancelar.');
+    if (editandoId === envioId) sairEdicao();
+    carregado = false; desenhar(); carregar();
+  }
+  async function salvarEdicao() {
+    const texto = caixa.value.trim();
+    if (!texto) { window.alert('Escreva a resposta.'); return; }
+    const { ok, dados } = await api(`/api/suporte-escalado/${item.id}/envios/${editandoId}`, { metodo: 'PUT', corpo: { texto } });
+    if (!ok) { window.alert(dados?.erro ?? dados?.detail ?? dados?.message ?? 'Não consegui salvar a edição.'); sairEdicao(); carregado = false; desenhar(); carregar(); return; }
+    sairEdicao();
+    carregado = false; desenhar(); carregar();
+  }
+
+  /** `minutos` = null envia já; 30/60/90/120 agenda (a API grava como 'agendado' e a fila a promove na hora marcada). */
+  async function enviarResposta(minutos) {
+    agendar.value = '';
+    if (editandoId) { await salvarEdicao(); return; }
     const texto = caixa.value.trim();
     const anexosEnvio = anexosPendentes;
     if (!texto && !anexosEnvio.length) return;
+    if (minutos) {
+      const hora = new Date(Date.now() + minutos * 60000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      if (!window.confirm(`Agendar o envio para ${hora}? Até lá dá para editar ou cancelar pelo próprio ticket.`)) return;
+    }
     if (Array.isArray(item._propsFaltam) && item._propsFaltam.length) { window.alert(`Preencha e salve as Propriedades do ticket antes de responder o cliente. Faltam: ${item._propsFaltam.join(', ')}.`); return; }
     const destino = para.hidden ? item.remetente_email : para.value;
     // Sem pergunta de confirmação e sem esperar a SMTP: a resposta já aparece como enviada e o envio segue em segundo plano.
     const agora = new Date();
     const textoTela = [texto, ...(anexosEnvio.length ? [`📎 ${anexosEnvio.map((a) => a.nome).join(', ')}`] : [])].filter(Boolean).join('\n\n');
-    itens.push({ papel: 'agente', t: agora, b: balaoConversa('agente', '👤 Agente', textoTela, agora) });
+    if (!minutos) itens.push({ papel: 'agente', t: agora, b: balaoConversa('agente', '👤 Agente', textoTela, agora) });   // agendada: o balão vem da API (com Editar/Cancelar)
     caixa.value = ''; contador.textContent = '0/8000';
     anexosPendentes = []; desenharChips();
-    desenhar();
-    const { ok, dados } = await api(`/api/suporte-escalado/${item.id}/responder`, { metodo: 'POST', corpo: { texto, para_email: destino, ...(anexosEnvio.length ? { anexos: anexosEnvio.map((a) => a.id) } : {}) } });
+    if (!minutos) desenhar();
+    const { ok, dados } = await api(`/api/suporte-escalado/${item.id}/responder`, { metodo: 'POST', corpo: { texto, para_email: destino, ...(minutos ? { agendar_em_min: minutos } : {}), ...(anexosEnvio.length ? { anexos: anexosEnvio.map((a) => a.id) } : {}) } });
     if (!ok) {
       // Só recusa imediata (sem permissão, resposta duplicada, envio não configurado): devolve o texto e os anexos para o agente não perder o que fez.
       caixa.value = texto; contador.textContent = `${texto.length}/8000`; anexosPendentes = anexosEnvio; desenharChips();
@@ -958,9 +1019,13 @@ function montarAtendimento(item, botaoTelaCheia) {
       carregado = false; desenhar(); carregar();
       return;
     }
+    if (minutos) { carregado = false; desenhar(); carregar(); return; }   // o balão "⏰ Agendada para …" vem da API
     document.dispatchEvent(new CustomEvent('escalado:ficha-salva'));
     acompanhar();
-  });
+  }
+
+  compor.addEventListener('submit', (e) => { e.preventDefault(); enviarResposta(null); });
+  agendar.addEventListener('change', () => { const m = Number(agendar.value); if (m) enviarResposta(m); });
 
   compor.append(avisoProp);
   // 5º momento, item 8: "Abrir a conversa em tela cheia" e "Mesclar tickets" saem de baixo do campo de resposta e vão para a mesma linha das abas.
@@ -1174,7 +1239,7 @@ function renderContexto(item, container, ctx) {
   linha('Data de compra', principal?.pedido_em ? dataHora(principal.pedido_em) : '—');
   const produtos = [...new Set(pedidos.map((p) => p.produto).filter(Boolean))];
   linha('Produto', produtos.length ? produtos.join(', ') : (principal?.produto || '—'));
-  linha('Plataforma', principal?.plataforma ? rotularPlataforma(principal.plataforma) : '—');
+  linha('Plataforma', principal?.plataforma ? tagPlataforma(principal.plataforma) : '—');
   linha('Status do pedido', principal?.status_pedido || '—');
   // 30/10: reembolso e/ou chargeback de cada item (front, upsells, downsells) dos pedidos do cliente, com a data. Só mostra o que o SendTrace registrou.
   const rotuloItem = (t) => (t === 'front' ? 'Front' : t === 'upsell' ? 'Upsell' : t === 'downsell' ? 'Downsell' : 'Item');
@@ -1262,7 +1327,7 @@ function criarCampoVinculo(item, ctx, container) {
     const ul = document.createElement('ul');
     for (const p of dados.pedidos.slice(0, 6)) {
       const li = document.createElement('li');
-      li.textContent = `${p.transacao_id} · ${p.produto || '—'} · ${p.plataforma ? rotularPlataforma(p.plataforma) : '—'} · ${p.pedido_em ? dataHora(p.pedido_em) : '—'}`;
+      li.append(`${p.transacao_id} · ${p.produto || '—'} · `, p.plataforma ? tagPlataforma(p.plataforma) : '—', ` · ${p.pedido_em ? dataHora(p.pedido_em) : '—'}`);
       ul.append(li);
     }
     if (dados.pedidos.length > 6) { const li = document.createElement('li'); li.textContent = `… e mais ${dados.pedidos.length - 6}`; ul.append(li); }
@@ -1892,6 +1957,13 @@ function criarCard(item) {
     produto.className = 'esc-card-produto';
     produto.textContent = `🛒 ${item.produto_pedido}`;
     card.append(produto);
+  }
+  // 09/12 (Késsia): plataforma da VENDA em tag colorida (a linha "✉" logo abaixo é de onde veio o e-mail, outra coisa)
+  if (item.plataforma_pedido) {
+    const venda = document.createElement('div');
+    venda.className = 'esc-card-venda';
+    venda.append(tagPlataforma(item.plataforma_pedido));
+    card.append(venda);
   }
 
   const plataformaTxt = item.plataforma_origem ? rotularPlataforma(item.plataforma_origem) : 'Direto (nossa caixa)';

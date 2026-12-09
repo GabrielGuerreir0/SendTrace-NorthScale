@@ -1302,7 +1302,7 @@ export default async function rotasEmailIACentral(app) {
       query(
         `SELECT s.id, s.remetente_email, s.nome, s.resumo_conversa, s.motivo_escalonamento, s.status,
                 s.email_id, s.criado_em, s.atualizado_em, s.iniciado_em, s.finalizado_em,
-                s.board_id, s.alerta_ameaca, s.alerta_ameaca_em, s.prioridade, b.nome AS board_nome, mv.produto AS produto_pedido,
+                s.board_id, s.alerta_ameaca, s.alerta_ameaca_em, s.prioridade, b.nome AS board_nome, mv.produto AS produto_pedido, mv.plataforma AS plataforma_pedido,
                 ult.movido_por, ult.mudou_em AS movido_em, ult.status_anterior AS movido_de
          FROM email_ia.suporte_escalado s
          LEFT JOIN email_ia.suporte_escalado_boards b ON b.id = s.board_id
@@ -1482,7 +1482,7 @@ export default async function rotasEmailIACentral(app) {
       query(
         `SELECT s.id, s.remetente_email, s.nome, s.resumo_conversa, s.motivo_escalonamento, s.status,
                 s.email_id, s.criado_em, s.atualizado_em, s.iniciado_em, s.finalizado_em,
-                s.data_entrega, s.alerta_ameaca, s.alerta_ameaca_em, s.prioridade, s.tag_motivo, s.prioridade_nivel, mv.produto AS produto_pedido, e.plataforma_origem,
+                s.data_entrega, s.alerta_ameaca, s.alerta_ameaca_em, s.prioridade, s.tag_motivo, s.prioridade_nivel, mv.produto AS produto_pedido, mv.plataforma AS plataforma_pedido, e.plataforma_origem,
                 ult.movido_por, ult.mudou_em AS movido_em, ult.status_anterior AS movido_de
          FROM email_ia.suporte_escalado s
          LEFT JOIN LATERAL (

@@ -129,7 +129,7 @@ export const LABEL_PLATAFORMA = {
   digistore24: 'DigiStore24', buygoods: 'BuyGoods', jvzoo: 'JVZoo', interno: 'Interno',
   hotmart: 'Hotmart', eduzz: 'Eduzz', monetizze: 'Monetizze', kiwify: 'Kiwify',
   clickbank: 'ClickBank', cartpanda: 'CartPanda', vupim: 'Vupim', paggins: 'Paggins', tauk: 'Tauk', logicall: 'Logicall', __sem: 'Sem plataforma', braintree: 'Braintree', paypal: 'PayPal',
-  stripe: 'Stripe', shipoffers: 'ShipOffers', helpdesk: 'Helpdesk',
+  stripe: 'Stripe', shipoffers: 'ShipOffers', helpdesk: 'Helpdesk', mundpay: 'MundPay',
 };
 export const LABEL_TIPO_CONTEUDO = {
   foto_produto: 'Foto de produto', defeito: 'Defeito', nota_fiscal: 'Nota fiscal',
@@ -180,6 +180,17 @@ export const rotularArea = (v) => rotular(LABEL_AREA_PROBLEMA, v);
 export const rotularResponsavel = (v) => rotular(LABEL_RESPONSAVEL, v);
 export const rotularPagamento = (v) => rotular(LABEL_PROBLEMA_PAGAMENTO, v);
 export const rotularPlataforma = (v) => rotular(LABEL_PLATAFORMA, v);
+/**
+ * Plataforma de vendas como tag colorida (pedido da Késsia, 09/12/2026): o nome continua escrito, e a cor fixa por plataforma (styles.css, .tag-plat[data-plat])
+ * deixa o suporte reconhecer de relance. A chave ignora caixa e símbolos ("DigiStore24" = "digistore24"); plataforma sem cor própria cai no cinza neutro.
+ */
+export function tagPlataforma(valor) {
+  const tag = document.createElement('span');
+  tag.className = 'tag-plat';
+  tag.dataset.plat = String(valor ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  tag.textContent = rotularPlataforma(valor);
+  return tag;
+}
 export const rotularTipoConteudo = (v) => rotular(LABEL_TIPO_CONTEUDO, v);
 export const rotularStatusRastreio = (v) => rotular(LABEL_STATUS_RASTREIO, v);
 

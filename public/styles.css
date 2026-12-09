@@ -2079,6 +2079,22 @@ body[data-menu="fechado"] .menu-separador .menu-rotulo { display: none; }
 .esc-card-email { font-size: 11px; color: var(--tinta-fraca); overflow-wrap: anywhere; min-width: 0; }
 .esc-card-produto { font-size: 11px; color: var(--tinta-2); }
 .esc-card-plataforma { font-size: 11px; color: var(--tinta-fraca); }
+/* Plataforma de vendas em tag colorida (09/12/2026, pedido da Késsia): uma cor fixa por plataforma; o nome fica escrito, a cor só ajuda a achar de relance.
+   light-dark() acompanha o color-scheme do tema (claro/escuro). Plataforma sem cor própria usa o cinza neutro. */
+.tag-plat {
+  --tag: light-dark(#5f6b73, #aab6bd);
+  display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.5; white-space: nowrap; vertical-align: baseline;
+  color: var(--tag);
+  background: color-mix(in srgb, var(--tag) 14%, var(--superficie));
+  border: 1px solid color-mix(in srgb, var(--tag) 45%, transparent);
+}
+.tag-plat[data-plat="jvzoo"]       { --tag: light-dark(#b8530a, #f2954a); }
+.tag-plat[data-plat="buygoods"]    { --tag: light-dark(#1f62c4, #6aa3f2); }
+.tag-plat[data-plat="digistore24"] { --tag: light-dark(#6b3bb8, #ab8ff0); }
+.tag-plat[data-plat="vupim"]       { --tag: light-dark(#17794f, #4fb58f); }
+.tag-plat[data-plat="mundpay"]     { --tag: light-dark(#b52a72, #ee7db5); }
+.tag-plat[data-plat="paggins"]     { --tag: light-dark(#0b7d7d, #45c2c2); }
+.tag-plat[data-plat="tauk"]        { --tag: light-dark(#8a6d00, #e3bd3f); }
 /* Motivo e resumo colapsam do mesmo jeito (3 linhas, expande ao clicar no
    cartão) — antes só o resumo tinha teto, e um motivo comprido sozinho
    deixava os cartões da mesma coluna com alturas bem desiguais. */
@@ -2115,6 +2131,11 @@ body[data-menu="fechado"] .menu-separador .menu-rotulo { display: none; }
 .esc-atend-compor { display: flex; flex-direction: column; gap: 8px; }
 .esc-atend-compor textarea { width: 100%; resize: vertical; padding: 10px 12px; border: 1px solid var(--campo-borda); border-radius: var(--raio); background: var(--superficie); color: var(--tinta); font: inherit; }
 .esc-atend-compor-rodape { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
+/* 09/12 (Késsia): agendar envio da resposta; balão da resposta agendada com Editar/Cancelar */
+.esc-atend-agendar { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--borda); background: var(--superficie); color: var(--tinta); cursor: pointer; }
+.esc-atend-agendar:disabled { opacity: .5; cursor: not-allowed; }
+.esc-atend-agendada-acoes { display: flex; gap: 8px; margin-top: 8px; }
+.esc-card-venda { margin-top: 2px; }
 .ch-balao[data-papel="falha"] { justify-content: flex-end; }
 .ch-balao[data-papel="falha"] .ch-balao-corpo { padding: 9px 15px; border-radius: 18px; border-bottom-right-radius: 5px; background: color-mix(in srgb, var(--st-travado) 12%, var(--superficie)); border: 1px solid var(--st-travado); color: var(--tinta); }
 .esc-atend-falha { margin: 6px 0; color: var(--st-travado); font-size: 12.5px; font-weight: 600; }

@@ -6,7 +6,7 @@
 import {
   $, api, debounce, abrirFicha, celCliente,
   rotularTipoConteudo, rotularCategoria, rotularMotivo, rotularArea,
-  rotularResponsavel, rotularPagamento, rotularPlataforma,
+  rotularResponsavel, rotularPagamento, tagPlataforma,
   chipSentimento, chipUrgencia,
 } from './emailComum.js';
 import { n, dataHora, truncar } from './format.js';
@@ -250,7 +250,7 @@ async function abrirDetalheAnexo(id) {
       email?.corpo_texto && { rotulo: 'Trecho do e-mail', valor: truncar(email.corpo_texto, 600), largo: true },
 
       temPedido && { rotulo: 'Pedido vinculado', valor: `${pedido.transacao_id}${pedido.produto ? ` — ${pedido.produto}` : ''}` },
-      temPedido && pedido.plataforma && { rotulo: 'Plataforma', valor: rotularPlataforma(pedido.plataforma) },
+      temPedido && pedido.plataforma && { rotulo: 'Plataforma', valor: tagPlataforma(pedido.plataforma) },
       temPedido && pedido.status_pedido && { rotulo: 'Status do pedido', valor: pedido.status_pedido },
       temPedido && pedido.pedido_em && { rotulo: 'Comprado em', valor: dataHora(pedido.pedido_em) },
 
