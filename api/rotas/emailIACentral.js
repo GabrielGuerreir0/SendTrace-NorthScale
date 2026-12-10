@@ -705,7 +705,7 @@ async function queryComoUsuario(req, texto, params) {
 /* Miniaturas das galerias (?w=): WebP redimensionado, guardado em memória (teto de ~300 itens, cada um dezenas de KB). Se o sharp não
    decodificar o formato (HEIC sem libheif etc.), devolve null e a rota serve o original como antes. */
 const miniaturas = new Map();
-const MINIATURAS_MAX = 300;
+const MINIATURAS_MAX = 600;
 async function miniatura(id, largura, conteudo) {
   const chave = `${id}:${largura}`;
   if (miniaturas.has(chave)) return miniaturas.get(chave);
@@ -1003,6 +1003,9 @@ export default async function rotasEmailIACentral(app) {
     const etag = `"img-${req.params.id}-${req.query.w ?? 0}"`;
     resposta.header('Cache-Control', 'private, max-age=604800, immutable').header('ETag', etag);
     if (req.headers['if-none-match'] === etag) return resposta.code(304).send();
+    // Miniatura já pronta: serve da memória sem buscar a imagem original (1 MB ou mais) no banco.
+    const pronta = req.query.w ? miniaturas.get(`${req.params.id}:${req.query.w}`) : null;
+    if (pronta) return resposta.header('Content-Type', 'image/webp').send(pronta);
     const { rows } = await query(
       `SELECT mime_type, conteudo FROM email_ia.anexos
        WHERE id = $1 AND mime_type LIKE 'image/%'`,
