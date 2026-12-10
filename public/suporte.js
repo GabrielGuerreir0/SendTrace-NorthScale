@@ -117,6 +117,7 @@ function mostrarAba(qual) {
   document.title = `${TITULOS[qual] ?? 'SendTrace'} · SendTrace`;
   localStorage.setItem('aba', qual);
   aoTrocarAba(qual);
+  document.dispatchEvent(new CustomEvent('aba-trocada', { detail: qual }));   // as telas pesadas carregam e atualizam só enquanto estão à vista
 }
 
 for (const nome of Object.keys(ABAS)) {

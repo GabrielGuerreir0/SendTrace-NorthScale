@@ -374,7 +374,7 @@ export async function abrirNaTabela(email) {
   setTimeout(() => linha.classList.remove('tk-linha-destaque'), 2400);
 }
 
-aoMudarFiltroCE(() => { pagina = 1; carregarDados(); });
+aoMudarFiltroCE(() => { pagina = 1; if ($('aba-btn-ticketsia').getAttribute('aria-selected') === 'true') carregarDados(); });
 $('tk-busca').addEventListener('input', debounce((e) => {
   busca = e.target.value.trim();
   pagina = 1;
@@ -387,7 +387,10 @@ $('tk-tabela-status').addEventListener('change', (e) => {
   renderKpisStatus();
 });
 
-carregarDados();
-carregarAutomacao();
-setInterval(() => { if (!document.hidden) carregarDados(); }, 5 * 60 * 1000);
-setInterval(() => { if (!document.hidden) carregarAutomacao(); }, 8 * 1000);
+// Carrega ao abrir a aba e só se atualiza sozinha enquanto está à vista (antes: ao abrir o painel e a cada 8 s / 5 min com qualquer aba aberta).
+const abaVisivel = () => $('aba-btn-ticketsia').getAttribute('aria-selected') === 'true';
+const carregarTudo = () => { carregarDados(); carregarAutomacao(); };
+document.addEventListener('aba-trocada', (e) => { if (e.detail === 'ticketsia') carregarTudo(); });
+if (abaVisivel()) carregarTudo();
+setInterval(() => { if (!document.hidden && abaVisivel()) carregarDados(); }, 5 * 60 * 1000);
+setInterval(() => { if (!document.hidden && abaVisivel()) carregarAutomacao(); }, 8 * 1000);

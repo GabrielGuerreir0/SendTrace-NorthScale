@@ -221,7 +221,7 @@ function blocoAnexos(anexos) {
     link.title = `${a.nome ?? 'anexo'}${a.tamanho ? ` · ${Math.max(1, Math.round(a.tamanho / 1024))} KB` : ''}`;
     if (String(a.mime_type ?? '').startsWith('image/') && !/heic|dng|\*/.test(a.mime_type)) {
       const im = document.createElement('img');
-      im.src = `/api/imagem/${a.id}`; im.alt = a.nome ?? 'anexo'; im.loading = 'lazy';
+      im.src = `/api/imagem/${a.id}?w=480`; im.alt = a.nome ?? 'anexo'; im.loading = 'lazy';
       link.append(im);
     } else {
       link.className = 'ch-anexo-link'; link.textContent = `📎 ${a.nome ?? 'anexo'}`;
@@ -932,7 +932,7 @@ function renderImagens() {
     a.rel = 'noopener noreferrer';
     if (img.mime_type?.startsWith('image/')) {
       const im = document.createElement('img');
-      im.src = `/api/imagem/${img.id}`;
+      im.src = `/api/imagem/${img.id}?w=320`;
       im.alt = img.nome_arquivo ?? '';
       im.loading = 'lazy';
       a.append(im);
@@ -977,8 +977,12 @@ export async function carregarDados() {
   }
 }
 
-aoMudarFiltroCE(carregarDados);
+/* Esta tela roda ~25 consultas no banco por carga. Antes ela carregava ao abrir o painel e recarregava a cada 30 s com qualquer aba aberta;
+   agora carrega ao abrir a aba e só se atualiza sozinha enquanto está à vista. */
+const abaVisivel = () => $('aba-btn-detalhesia').getAttribute('aria-selected') === 'true';
+aoMudarFiltroCE(() => { if (abaVisivel()) carregarDados(); });
 $('dt-busca').addEventListener('input', debounce((e) => { busca = e.target.value.trim(); carregarDados(); }, 450));
 
-carregarDados();
-setInterval(() => { if (!document.hidden) carregarDados(); }, 30 * 1000);
+document.addEventListener('aba-trocada', (e) => { if (e.detail === 'detalhesia') carregarDados(); });
+if (abaVisivel()) carregarDados();
+setInterval(() => { if (!document.hidden && abaVisivel()) carregarDados(); }, 30 * 1000);

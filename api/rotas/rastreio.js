@@ -22,6 +22,7 @@ import { fatiar, montarOrdem, ErroHttp } from '../comum.js';
 import { paginado, paginacaoParams } from '../esquemas.js';
 import { condicaoPeriodo } from '../filtrosEmailIA.js';
 import { CORTE_HORA_ET, limiteCompra } from '../prazoEnvio.js';
+import { cacheDeRota } from '../cacheCurto.js';
 
 /** `dias`/`data_de`/`data_ate` documentados nas 3 rotas que os aceitam — ver condicaoPeriodo. */
 const PERIODO_QS = {
@@ -353,6 +354,9 @@ const sqlAtrasadoEnvio = (prazos, idade, agora = Date.now()) => {
   return casos.length ? `coalesce(CASE r.provedor ${casos.join(' ')} END, false)` : 'false';
 };
 
+// Totais da aba Rastreio: 1 a 2 s de consulta cada e todo mundo abre as mesmas telas; 30 s de cache por combinação de filtros.
+const cacheRastreio = cacheDeRota(30_000);
+
 export default async function rotasRastreio(app) {
   /* ═══════════════════════════  internas (painel)  ═══════════════════════ */
 
@@ -549,6 +553,7 @@ export default async function rotasRastreio(app) {
    */
   app.get('/api/metricas/rastreio/produtos/', {
     onRequest: [app.exigirSessao],
+    ...cacheRastreio,
     schema: {
       tags: ['Métricas'],
       summary: 'Produtos agrupados para o filtro da aba Rastreio (contagem de pedidos por produto)',
@@ -617,6 +622,7 @@ export default async function rotasRastreio(app) {
 
   app.get('/api/metricas/rastreio/', {
     onRequest: [app.exigirSessao],
+    ...cacheRastreio,
     schema: {
       tags: ['Métricas'],
       summary: 'Contagem por status de rastreio + taxa de entrega',

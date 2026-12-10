@@ -180,7 +180,8 @@ export async function rodadaPesquisaEstorno(log, { forcar = false } = {}) {
   if (rodando) return { rodou: false };
   rodando = true;
   try {
-    await sincronizarEventos();
+    // Abertura/bounce/spam é só estatística: se esse passo falhar, a rodada (criar, descartar e enviar convites) segue.
+    await sincronizarEventos().catch((e) => log?.(`Pesquisa de estorno: não sincronizou os eventos do Postmark: ${e.message}`));
     const cfg = await config();
     if (!cfg.ativo && !forcar) return { rodou: false, motivo: 'desligada' };
     if (!TOKEN) { log?.('Pesquisa de estorno: POSTMARK_SERVER_TOKEN ausente; nada enviado.'); return { rodou: false, motivo: 'sem_token' }; }

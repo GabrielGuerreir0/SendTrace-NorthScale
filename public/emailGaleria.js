@@ -37,7 +37,7 @@ function criarCard(item) {
   capa.className = ehImagem ? 'gal-card-imagem' : 'gal-card-imagem gal-card-imagem--generico';
   if (ehImagem) {
     const img = document.createElement('img');
-    img.src = `/api/imagem/${item.id}`;
+    img.src = `/api/imagem/${item.id}?w=360`;
     img.alt = item.nome_arquivo ?? '';
     img.loading = 'lazy';
     capa.append(img);
@@ -175,7 +175,7 @@ function montarMiniaturas(anexoPrincipal, outros, moldura) {
     el.title = item.nome_arquivo ?? '';
     if (ehImagem) {
       const im = document.createElement('img');
-      im.src = `/api/imagem/${item.id}`;
+      im.src = `/api/imagem/${item.id}?w=240`;
       im.alt = item.nome_arquivo ?? '';
       im.loading = 'lazy';
       el.append(im);

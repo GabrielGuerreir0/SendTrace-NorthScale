@@ -141,7 +141,9 @@ export default async function rotasSuporteEscaladoFila(app) {
                 v.meta_min, v.pausado,
                 CASE WHEN NOT ${ABERTO_SQL} THEN NULL WHEN s.primeira_resposta_agente_em IS NULL THEN v.primeira_resposta_min WHEN ${VEZ_FILA_SQL} THEN ${ESPERA_VEZ_SQL} END AS espera_min
            FROM email_ia.suporte_escalado s
-           LEFT JOIN email_ia.v_sla_suporte_escalado v ON v.caso_id = s.id
+           -- LATERAL + OFFSET 0: sem isso o Postgres calcula a view de SLA para os ~9 mil tickets do histórico e só depois descarta os fechados
+           -- (6 a 10 s); assim ela é calculada só para os tickets que a lista traz (~0,3 s). Mesmo resultado.
+           LEFT JOIN LATERAL (SELECT v0.* FROM email_ia.v_sla_suporte_escalado v0 WHERE v0.caso_id = s.id OFFSET 0) v ON true
            LEFT JOIN email_ia.emails e ON e.id = s.email_id
            LEFT JOIN email_ia.suporte_escalado_boards b ON b.id = s.board_id
            LEFT JOIN email_ia.suporte_escalado_ficha fi ON fi.suporte_escalado_id = s.id

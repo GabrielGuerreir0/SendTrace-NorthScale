@@ -43,6 +43,8 @@
 import { pool, query } from '../../server/db.js';
 
 import { ErroHttp } from '../comum.js';
+import sharp from 'sharp';
+import { memo, invalidar } from '../cacheCurto.js';
 import { pedidoDoCliente, plataformasPorEmail } from '../pedidoDoCliente.js';
 
 /** 09/12: card do Kanban sem pedido ligado pelo e-mail original ainda mostra a plataforma da compra do cliente (busca em lote pelo e-mail do ticket). */
@@ -611,13 +613,17 @@ async function reclamantes(qs) {
 async function produtosComProblema(qs) {
   const f = filtroEmails(qs, 1, 'e');
   const { rows } = await query(
-    `SELECT coalesce(pr.nome, resolve_produto(e.produto_mencionado)) AS produto_mencionado,
-            count(*)::int AS total,
-            count(*) FILTER (WHERE e.categoria IN ('devolucao','troca'))::int AS devolucoes,
-            count(*) FILTER (WHERE e.categoria = 'reclamacao')::int AS reclamacoes
-     FROM email_ia.emails e
-     LEFT JOIN produtos pr ON pr.slug = resolve_produto(e.produto_mencionado)
-     WHERE e.categoria IN ('devolucao','reclamacao','troca') AND e.produto_mencionado IS NOT NULL AND ${f.sql}
+    // resolve_produto roda uma vez por texto distinto (~5 mil), não por e-mail (~30 mil, duas vezes): 2,7 s → 0,9 s, mesmo resultado.
+    `SELECT coalesce(pr.nome, r.slug) AS produto_mencionado,
+            sum(r.total)::int AS total, sum(r.dev)::int AS devolucoes, sum(r.rec)::int AS reclamacoes
+     FROM (SELECT b.*, resolve_produto(b.p) AS slug
+             FROM (SELECT e.produto_mencionado AS p, count(*) AS total,
+                          count(*) FILTER (WHERE e.categoria IN ('devolucao','troca')) AS dev,
+                          count(*) FILTER (WHERE e.categoria = 'reclamacao') AS rec
+                     FROM email_ia.emails e
+                    WHERE e.categoria IN ('devolucao','reclamacao','troca') AND e.produto_mencionado IS NOT NULL AND ${f.sql}
+                    GROUP BY 1) b) r
+     LEFT JOIN produtos pr ON pr.slug = r.slug
      GROUP BY 1 ORDER BY total DESC LIMIT 100`,
     f.valores,
   );
@@ -696,6 +702,22 @@ async function queryComoUsuario(req, texto, params) {
   }
 }
 
+/* Miniaturas das galerias (?w=): WebP redimensionado, guardado em memória (teto de ~300 itens, cada um dezenas de KB). Se o sharp não
+   decodificar o formato (HEIC sem libheif etc.), devolve null e a rota serve o original como antes. */
+const miniaturas = new Map();
+const MINIATURAS_MAX = 300;
+async function miniatura(id, largura, conteudo) {
+  const chave = `${id}:${largura}`;
+  if (miniaturas.has(chave)) return miniaturas.get(chave);
+  let saida = null;
+  try {
+    saida = await sharp(conteudo, { failOn: 'none', limitInputPixels: 120_000_000 }).rotate().resize({ width: largura, withoutEnlargement: true }).webp({ quality: 72 }).toBuffer();
+  } catch { return null; }
+  if (miniaturas.size >= MINIATURAS_MAX) miniaturas.delete(miniaturas.keys().next().value);
+  miniaturas.set(chave, saida);
+  return saida;
+}
+
 export default async function rotasEmailIACentral(app) {
   app.get('/api/dados', {
     onRequest: [app.exigirSessao],
@@ -711,7 +733,13 @@ export default async function rotasEmailIACentral(app) {
       security: [{ bearerAuth: [] }],
     },
   }, async (req) => {
-    const qs = await resolverEmailsProdutoLoja(comPisoLancamento(req.query), query);
+    // Cache de 20 s por combinação de filtros: Tickets e Mais Detalhes pedem este mesmo conjunto (25 consultas, ~1,7 MB) e várias pessoas abrem
+    // as mesmas telas. O resultado não depende de quem pergunta (a permissão da página já foi conferida acima).
+    return memo(`dados:${JSON.stringify(Object.entries(req.query).sort())}`, 20_000, () => montarDados(req.query));
+  });
+
+  async function montarDados(consulta) {
+    const qs = await resolverEmailsProdutoLoja(comPisoLancamento(consulta), query);
     const [
       ticketsKpisRes, ticketsRes, ticketsEvolucaoRes, ticketsTendenciasRes, evolucaoRes, plataformasRes,
       kpisRes, devolucaoConfRes, motivos, categorias, sentimentosRes, areas, responsaveis,
@@ -773,7 +801,7 @@ export default async function rotasEmailIACentral(app) {
       imagens,
       ultimos,
     };
-  });
+  }
 
   /* ═══════════════════════════════  GET /api/emails  ═════════════════════════════ */
 
@@ -846,6 +874,7 @@ export default async function rotasEmailIACentral(app) {
       [status, email],
     );
     if (!rows[0]) throw new ErroHttp(404, 'Ticket não encontrado para este e-mail.');
+    invalidar('dados:');   // a tela recarrega logo em seguida: sem isso ela veria o status antigo do cache
     return rows[0];
   });
 
@@ -966,15 +995,25 @@ export default async function rotasEmailIACentral(app) {
       summary: 'Serve o binário de uma imagem anexada a um e-mail',
       security: [{ bearerAuth: [] }],
       params: { type: 'object', properties: { id: { type: 'integer' } }, required: ['id'] },
+      querystring: { type: 'object', properties: { w: { type: 'integer', minimum: 64, maximum: 1600 } } },
     },
   }, async (req, resposta) => {
+    // O anexo de um id nunca muda: o navegador guarda (também a miniatura) e nem pergunta de novo. Antes não havia cache nenhum e cada
+    // miniatura das galerias baixava a imagem inteira (em média 1,1 MB; até 20 MB).
+    const etag = `"img-${req.params.id}-${req.query.w ?? 0}"`;
+    resposta.header('Cache-Control', 'private, max-age=604800, immutable').header('ETag', etag);
+    if (req.headers['if-none-match'] === etag) return resposta.code(304).send();
     const { rows } = await query(
       `SELECT mime_type, conteudo FROM email_ia.anexos
        WHERE id = $1 AND mime_type LIKE 'image/%'`,
       [req.params.id],
     );
     const anexo = rows[0];
-    if (!anexo) throw new ErroHttp(404, 'Imagem não encontrada.');
+    if (!anexo) { resposta.removeHeader('Cache-Control'); resposta.removeHeader('ETag'); throw new ErroHttp(404, 'Imagem não encontrada.'); }
+    if (req.query.w && /^image\/(jpe?g|png|webp|heic|heif|tiff?|bmp)$/i.test(anexo.mime_type)) {
+      const mini = await miniatura(req.params.id, req.query.w, anexo.conteudo);
+      if (mini) return resposta.header('Content-Type', 'image/webp').send(mini);
+    }
     resposta.header('Content-Type', anexo.mime_type);
     return resposta.send(anexo.conteudo);
   });
