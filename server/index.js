@@ -1989,8 +1989,11 @@ async function atender(req, res, url, sessao) {
   const rotaImagem = /^\/api\/imagem\/(\d+)$/.exec(url.pathname);
   if (rotaImagem) {
     try {
-      const { buffer, mimeType } = await obterBinario(`/api/imagem/${rotaImagem[1]}`);
-      res.writeHead(200, { 'Content-Type': mimeType, 'Cache-Control': 'private, max-age=3600' });
+      // `?w=` pede a miniatura (a API devolve WebP redimensionado); sem ele, o original. O anexo de um id nunca muda: cache longo no navegador.
+      const largura = Math.round(Number(url.searchParams.get('w')));
+      const sufixo = largura >= 64 && largura <= 1600 ? `?w=${largura}` : '';
+      const { buffer, mimeType } = await obterBinario(`/api/imagem/${rotaImagem[1]}${sufixo}`);
+      res.writeHead(200, { 'Content-Type': mimeType, 'Cache-Control': 'private, max-age=604800, immutable' });
       res.end(buffer);
       return ATENDIDO;
     } catch (err) {
