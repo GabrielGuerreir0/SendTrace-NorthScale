@@ -16,8 +16,10 @@ import { resumoDaResposta, validarDistribuicao } from '../suporteHumanoAtivo.js'
 const quem = (req) => String(req.usuario?.nome || req.usuario?.email || 'desconhecido').slice(0, 120);
 const ehGestor = (req) => !!req.usuario.admin || !!req.usuario.gestorHumano || !!req.usuario.gestorEscalado;
 
+// Depois de distribuída, as respostas seguintes seguem o fluxo normal do agente (migração 153) e não voltam para esta aba.
 // "Pendente" é a mesma regra da fila do Suporte Ativo (api/rotas/spplAtivo.js): resposta depois do último envio e depois do último "atendida".
-const PENDENTE = `rp.ultima_resposta_em IS NOT NULL AND rp.ultima_resposta_em > greatest(coalesce(t.atendida_em, '-infinity'), coalesce(ev.ultimo_envio_em, '-infinity'))`;
+const PENDENTE = `rp.ultima_resposta_em IS NOT NULL AND rp.ultima_resposta_em > greatest(coalesce(t.atendida_em, '-infinity'), coalesce(ev.ultimo_envio_em, '-infinity'))
+  AND NOT EXISTS (SELECT 1 FROM sppl_ativo_acoes a WHERE a.ticket_id = t.id AND a.tipo = 'distribuida' AND a.em >= coalesce(ev.ultimo_envio_em, '-infinity'))`;
 const JOINS = `FROM sppl_ativo_tickets t
   LEFT JOIN LATERAL (SELECT max(enviado_em) AS ultimo_envio_em, count(*)::int AS enviados FROM sppl_ativo_envios WHERE ticket_id = t.id AND status = 'enviado') ev ON true
   LEFT JOIN LATERAL (SELECT max(data_email) AS ultima_resposta_em, count(*)::int AS respostas FROM sppl_ativo_respostas WHERE ticket_id = t.id) rp ON true
