@@ -753,6 +753,37 @@ function renderFila() {
 
 /** Aba "Respostas do Suporte Ativo" (152): clientes que responderam a um e-mail do Suporte Ativo. A gestora marca e distribui para um agente; o card nasce (ou é transferido)
     na fila dele e a resposta some daqui. Devolve os elementos da aba, na ordem em que entram na tela. */
+// Clicar na linha abre a resposta do cliente (assunto, trecho e o e-mail inteiro no webmail) antes de distribuir.
+function abrirRespostaAtivo(r) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'janela';
+  const caixa = document.createElement('div');
+  caixa.style.cssText = 'padding:18px;max-width:640px;display:grid;gap:10px';
+  const h = document.createElement('h3'); h.textContent = r.assunto || '(sem assunto)';
+  const quem = document.createElement('p');
+  quem.textContent = `${r.nome ? r.nome + ' · ' : ''}${r.email} · ${r.monit ? 'Monitoramento' : 'Suporte Ativo'}`;
+  const ped = document.createElement('p');
+  ped.textContent = `Pedido ${r.numero_pedido || '—'} · ${r.plataforma || '—'} · respondeu em ${r.respondeu_em ? dataHora(r.respondeu_em) : '—'} · ${n(r.respostas)} resposta(s) · ${n(r.enviados)} e-mail(s) enviado(s)`;
+  const txt = document.createElement('pre');
+  txt.style.cssText = 'white-space:pre-wrap;max-height:40vh;overflow:auto;margin:0';
+  txt.textContent = (r.trecho || '(sem texto)').trim();
+  const acoes = document.createElement('div');
+  acoes.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
+  const web = document.createElement('button');
+  web.type = 'button'; web.className = 'btn'; web.textContent = 'Abrir e-mail completo no webmail';
+  web.disabled = !r.email_id;
+  web.addEventListener('click', () => abrirNoWebmail(r.email_id, web));
+  const fecha = document.createElement('button');
+  fecha.type = 'button'; fecha.className = 'btn'; fecha.textContent = 'Fechar';
+  fecha.addEventListener('click', () => dlg.close());
+  acoes.append(web, fecha);
+  caixa.append(h, quem, ped, txt, acoes);
+  dlg.append(caixa);
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+}
+
 function conteudoAtivo() {
   const itens = ativoRespostas;
   const nota = document.createElement('p');
@@ -854,6 +885,7 @@ function conteudoAtivo() {
       return d;
     } },
   ];
+  colunas.aoClicarLinha = abrirRespostaAtivo;
   renderTabela(corpo, itens.slice(0, 300), colunas, { vazio: 'Nenhuma resposta.' });
   const extra = [];
   if (itens.length > 300) { const av = document.createElement('p'); av.className = 'rodape-nota'; av.textContent = `Mostrando as 300 que esperam há mais tempo, de ${n(itens.length)}.`; extra.push(av); }

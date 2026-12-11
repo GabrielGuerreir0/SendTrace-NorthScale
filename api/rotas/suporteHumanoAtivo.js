@@ -17,10 +17,12 @@ const quem = (req) => String(req.usuario?.nome || req.usuario?.email || 'desconh
 const ehGestor = (req) => !!req.usuario.admin || !!req.usuario.gestorHumano || !!req.usuario.gestorEscalado;
 
 // Inclui os tickets criados pelo Monitoramento Logístico (criado_pelo_monit): também mandam e-mail e o cliente responde (11/12/2026, pedido do Lucas).
+// Quem já tem ticket no Suporte Humano/Escalado não entra aqui: a resposta segue o card dele (migração 154) — pedido do Lucas, 11/12/2026.
 // Depois de distribuída, as respostas seguintes seguem o fluxo normal do agente (migração 153) e não voltam para esta aba.
 // "Pendente" é a mesma regra da fila do Suporte Ativo (api/rotas/spplAtivo.js): resposta depois do último envio e depois do último "atendida".
 const PENDENTE = `rp.ultima_resposta_em IS NOT NULL AND rp.ultima_resposta_em > greatest(coalesce(t.atendida_em, '-infinity'), coalesce(ev.ultimo_envio_em, '-infinity'))
-  AND NOT EXISTS (SELECT 1 FROM sppl_ativo_acoes a WHERE a.ticket_id = t.id AND a.tipo = 'distribuida' AND a.em >= coalesce(ev.ultimo_envio_em, '-infinity'))`;
+  AND NOT EXISTS (SELECT 1 FROM sppl_ativo_acoes a WHERE a.ticket_id = t.id AND a.tipo = 'distribuida' AND a.em >= coalesce(ev.ultimo_envio_em, '-infinity'))
+  AND NOT EXISTS (SELECT 1 FROM email_ia.suporte_escalado c0 WHERE lower(c0.remetente_email) = lower(t.email))`;
 const JOINS = `FROM sppl_ativo_tickets t
   LEFT JOIN LATERAL (SELECT max(enviado_em) AS ultimo_envio_em, count(*)::int AS enviados FROM sppl_ativo_envios WHERE ticket_id = t.id AND status = 'enviado') ev ON true
   LEFT JOIN LATERAL (SELECT max(data_email) AS ultima_resposta_em, count(*)::int AS respostas FROM sppl_ativo_respostas WHERE ticket_id = t.id) rp ON true
