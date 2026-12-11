@@ -233,6 +233,7 @@ let filaAba = 'primeiro';
 const POR_PAGINA_FILA = 100;   // a lista pode ter ~900 tickets; desenhar tudo travava a tela. O resto entra em "Mostrar mais" (filtros e busca valem para todos).
 let linhasVisiveis = POR_PAGINA_FILA;
 const FILAS = [
+  { chave: 'ativo', rotulo: 'Respostas do Suporte Ativo', soGestor: true },   // 152: respostas de clientes a e-mails do Suporte Ativo, a gestora distribui entre os agentes
   { chave: 'primeiro', rotulo: '1º e-mail — pendente de resposta' },
   { chave: 'segundo', rotulo: '2º e-mail em diante — pendente de resposta' },
   { chave: 'internas', rotulo: 'Pendências internas' },   // logística e ajuda pedidas por outros agentes (item 27) — fora das duas filas de resposta
@@ -288,6 +289,8 @@ let filtros = {};            // chave → valor escolhido ('' = sem filtro)
 let busca = '';
 let barraFiltros = null;     // montada uma vez e reaproveitada a cada renderFila (não perde o foco do campo de busca)
 let selecionados = new Set();
+let ativoRespostas = [];       // 152: respostas do Suporte Ativo pendentes de distribuição (só gestor/admin)
+let ativoSel = new Set();      // ticket_id do Suporte Ativo marcados para distribuir
 let pendenciasInternas = [];
 
 /** Filtros por lista suspensa vão ao servidor (acham também tickets resolvidos/fechados); só "tempo restante" roda no navegador. */
@@ -508,9 +511,10 @@ async function carregarFila() {
     return;
   }
   if (!barraFiltros) barraFiltros = await montarBarraFiltros();
-  const [{ ok, dados }, pend] = await Promise.all([
+  const [{ ok, dados }, pend, ativo] = await Promise.all([
     api(`/api/suporte-escalado/fila?board_id=${boardId}&${paramsPeriodo()}${busca ? `&q=${encodeURIComponent(busca)}` : ''}${paramsFiltros()}`),
     api(`/api/suporte-escalado/pendencias-internas?board_id=${boardId}`),
+    souGestor ? api('/api/suporte-escalado/ativo-respostas') : null,
   ]);
   if (!ok) {
     if (!filaDados) raiz.textContent = 'Não consegui carregar a fila.';
@@ -518,6 +522,7 @@ async function carregarFila() {
   }
   filaDados = dados;
   pendenciasInternas = pend.ok ? (pend.dados.pendencias ?? []) : [];
+  if (ativo) { ativoRespostas = ativo.ok ? (ativo.dados.itens ?? []) : ativoRespostas; for (const id of [...ativoSel]) if (!ativoRespostas.some((r) => r.ticket_id === id)) ativoSel.delete(id); }
   const vivos = new Set(dados.casos.map((c) => c.id));
   for (const id of [...selecionados]) if (!vivos.has(id)) selecionados.delete(id);
   renderFila();
@@ -583,6 +588,7 @@ function renderFila() {
     : (chave === 'resultados' || statusDaAba(chave) ? casos : casos.filter((c) => c.fila === chave)).filter(passaFiltros));
   // A lista carregada é a da aba ativa; as contagens das outras abas só valem quando elas são calculáveis sem nova consulta.
   const rotuloAba = (f) => {
+    if (f.chave === 'ativo') return `${f.rotulo} (${n(ativoRespostas.length)})`;
     if (f.chave === 'internas') return `${f.rotulo} (${n(pendenciasInternas.length)})`;
     // Aba de status: a contagem vem do servidor (board inteiro) e aparece sem clicar; a aba ativa com busca/filtro mostra o que a lista tem.
     if (statusDaAba(f.chave)) return `${f.rotulo} (${n(filaAba === f.chave && emConsulta() ? casosAba(f.chave).length : (resumo.contagem_status?.[f.status] ?? 0))})`;
@@ -607,7 +613,7 @@ function renderFila() {
   abas.setAttribute('role', 'tablist');
   const grupoAbas = document.createElement('div');
   grupoAbas.className = 'esc-fila-abas-grupo';
-  for (const f of (emConsulta() ? [ABA_RESULTADOS, ...FILAS] : FILAS)) {
+  for (const f of (emConsulta() ? [ABA_RESULTADOS, ...FILAS] : FILAS).filter((x) => !x.soGestor || souGestor)) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'subaba-btn';
@@ -623,6 +629,11 @@ function renderFila() {
     grupoAbas.append(b);
   }
   abas.append(grupoAbas, barraFiltros.campoBusca);
+
+  if (filaAba === 'ativo' && souGestor) {   // 152: aba própria, com a lista e a distribuição (não usa a tabela da fila nem os filtros)
+    raiz.replaceChildren(barraNovoTicket(), seletorPeriodoSla(), painel, abas, ...conteudoAtivo());
+    return;
+  }
 
   const interna = filaAba === 'internas';
   const linhas = casosAba(filaAba);
@@ -738,6 +749,114 @@ function renderFila() {
     avisos.push(av);
   }
   raiz.replaceChildren(barraNovoTicket(), seletorPeriodoSla(), painel, ...(resumo.ranking ? [painelRanking(resumo)] : []), ...avisos, barraFiltros, abas, ...(podeSelecionar ? [barraSelecao(linhas)] : []), tabela, ...extras, nota);
+}
+
+/** Aba "Respostas do Suporte Ativo" (152): clientes que responderam a um e-mail do Suporte Ativo. A gestora marca e distribui para um agente; o card nasce (ou é transferido)
+    na fila dele e a resposta some daqui. Devolve os elementos da aba, na ordem em que entram na tela. */
+function conteudoAtivo() {
+  const itens = ativoRespostas;
+  const nota = document.createElement('p');
+  nota.className = 'rodape-nota';
+  nota.textContent = 'Respostas de clientes a e-mails do Suporte Ativo que ainda ninguém tratou (a mais antiga primeiro). Ao distribuir, a resposta vai para a fila do agente (1º ou 2º e-mail) e sai desta lista.';
+  if (!itens.length) {
+    const vazio = document.createElement('p');
+    vazio.className = 'vazio-suave';
+    vazio.textContent = 'Nenhuma resposta do Suporte Ativo esperando distribuição. 🎉';
+    return [vazio, nota];
+  }
+
+  const barra = document.createElement('div');
+  barra.className = 'esc-selecao';
+  const info = document.createElement('span');
+  info.textContent = ativoSel.size ? `${n(ativoSel.size)} resposta${ativoSel.size > 1 ? 's' : ''} marcada${ativoSel.size > 1 ? 's' : ''}` : 'Marque as respostas para distribuir entre os agentes.';
+  const qtd = document.createElement('input');
+  qtd.type = 'number'; qtd.min = '1'; qtd.max = String(itens.length); qtd.placeholder = 'Qtd.'; qtd.className = 'esc-selecao-qtd';
+  const marcarN = document.createElement('button');
+  marcarN.type = 'button'; marcarN.className = 'btn'; marcarN.textContent = 'Marcar as primeiras';
+  marcarN.title = 'Marca as N primeiras da lista (as que esperam há mais tempo)';
+  marcarN.addEventListener('click', () => {
+    const k = Math.max(0, Math.min(Number(qtd.value) || 0, itens.length));
+    if (!k) return;
+    ativoSel = new Set(itens.slice(0, k).map((r) => r.ticket_id));
+    renderFila();
+  });
+  barra.append(info, qtd, marcarN);
+  if (ativoSel.size) {
+    const destino = document.createElement('select');
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Distribuir para…'; destino.append(o0);
+    for (const b of boards) {
+      const o = document.createElement('option'); o.value = String(b.id);
+      o.textContent = `${b.nome}${b.ativo === false ? ' (inativo)' : ''}${b.usuario_id ? '' : ' (sem responsável)'}`;
+      destino.append(o);
+    }
+    const ir = document.createElement('button');
+    ir.type = 'button'; ir.className = 'btn btn-forte'; ir.textContent = 'Distribuir';
+    ir.addEventListener('click', async () => {
+      if (!destino.value) { window.alert('Escolha para qual agente distribuir.'); return; }
+      const nome = destino.options[destino.selectedIndex].textContent;
+      if (!window.confirm(`Distribuir ${ativoSel.size} resposta(s) para ${nome}? Elas entram na fila dele como "Pendente".`)) return;
+      ir.disabled = true;
+      const { ok, dados } = await api('/api/suporte-escalado/ativo-respostas/distribuir', { metodo: 'POST', corpo: { ticket_ids: [...ativoSel], board_id: Number(destino.value) } });
+      ir.disabled = false;
+      if (!ok) { window.alert(dados?.erro ?? dados?.detail ?? dados?.message ?? 'Não consegui distribuir.'); return; }
+      const falhas = dados.ignorados?.length ?? 0;
+      ativoSel.clear();
+      await carregarFila();
+      window.alert(`${n(dados.criados + dados.transferidos)} resposta(s) distribuída(s) para ${nome} (${n(dados.criados)} card(s) novo(s), ${n(dados.transferidos)} transferido(s)).${falhas ? `\n${n(falhas)} não foi/foram distribuída(s): ${dados.ignorados[0].motivo}` : ''}`);
+    });
+    const limpa = document.createElement('button');
+    limpa.type = 'button'; limpa.className = 'btn'; limpa.textContent = 'Desmarcar';
+    limpa.addEventListener('click', () => { ativoSel.clear(); renderFila(); });
+    barra.append(destino, ir, limpa);
+  }
+
+  const tabela = document.createElement('table');
+  tabela.className = 'sup-tabela esc-fila-tabela';
+  const cab = tabela.createTHead().insertRow();
+  const th0 = document.createElement('th');
+  const marca = document.createElement('input');
+  marca.type = 'checkbox'; marca.checked = itens.every((r) => ativoSel.has(r.ticket_id)); marca.title = 'Marcar todas as respostas desta lista';
+  marca.addEventListener('change', () => { for (const r of itens) (marca.checked ? ativoSel.add(r.ticket_id) : ativoSel.delete(r.ticket_id)); renderFila(); });
+  th0.append(marca); cab.append(th0);
+  for (const t of ['E-mail do cliente', 'Pedido', 'Plataforma', 'Respondeu em', 'Resposta', 'Situação']) { const th = document.createElement('th'); th.textContent = t; cab.append(th); }
+  const corpo = tabela.createTBody();
+  const colunas = [
+    { render: (r) => {
+      const cx = document.createElement('input');
+      cx.type = 'checkbox'; cx.checked = ativoSel.has(r.ticket_id);
+      cx.addEventListener('click', (ev) => ev.stopPropagation());
+      cx.addEventListener('change', () => { (cx.checked ? ativoSel.add(r.ticket_id) : ativoSel.delete(r.ticket_id)); renderFila(); });
+      return cx;
+    } },
+    { render: (r) => {
+      const d = document.createElement('div');
+      const linha = document.createElement('div'); linha.className = 'esc-fila-email';
+      const txt = document.createElement('span'); txt.textContent = r.email;
+      linha.append(txt, botaoCopiar(r.email, { titulo: `Copiar ${r.email}` }));
+      d.append(linha);
+      if (r.nome) { const s2 = document.createElement('small'); s2.textContent = r.nome; d.append(s2); }
+      return d;
+    } },
+    { render: (r) => r.numero_pedido || '—' },
+    { render: (r) => (r.plataforma ? tagPlataforma(r.plataforma) : '—') },
+    { render: (r) => (r.respondeu_em ? dataHora(r.respondeu_em) : '—') },
+    { classe: 'esc-fila-assunto', render: (r) => {
+      const d = document.createElement('div');
+      const a = document.createElement('strong'); a.textContent = r.assunto || '(sem assunto)'; d.append(a);
+      if (r.trecho) { const s2 = document.createElement('small'); s2.textContent = r.trecho.replace(/\s+/g, ' ').slice(0, 220); d.append(s2); }
+      return d;
+    } },
+    { render: (r) => {
+      const d = document.createElement('div');
+      d.textContent = r.caso_id ? `Já tem ticket #${r.caso_id}` : 'Sem ticket no Suporte Humano';
+      if (r.caso_id) { const s2 = document.createElement('small'); s2.textContent = r.agente ? `com ${r.agente}` : 'sem agente'; d.append(s2); }
+      return d;
+    } },
+  ];
+  renderTabela(corpo, itens.slice(0, 300), colunas, { vazio: 'Nenhuma resposta.' });
+  const extra = [];
+  if (itens.length > 300) { const av = document.createElement('p'); av.className = 'rodape-nota'; av.textContent = `Mostrando as 300 que esperam há mais tempo, de ${n(itens.length)}.`; extra.push(av); }
+  return [barra, tabela, ...extra, nota];
 }
 
 /** Barra da seleção em massa: transferir os tickets marcados para outro agente de uma vez (item 7). */

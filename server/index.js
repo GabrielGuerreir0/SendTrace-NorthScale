@@ -1744,6 +1744,12 @@ async function atender(req, res, url, sessao) {
   if (url.pathname === '/api/suporte-escalado/dashboard-propriedades' && req.method === 'GET') {
     try { return json(res, 200, await obterApi('/api/suporte-escalado/dashboard-propriedades', { dias: url.searchParams.get('dias'), de: url.searchParams.get('de'), ate: url.searchParams.get('ate'), board_id: url.searchParams.get('board_id') })); } catch (err) { return erroFicha(err, 'Não consegui carregar os dashboards.'); }
   }
+  if (url.pathname === '/api/suporte-escalado/ativo-respostas' && req.method === 'GET') {   // 152: respostas do Suporte Ativo (só gestor; a API recusa os demais com 403)
+    try { return json(res, 200, await obterApi('/api/suporte-escalado/ativo-respostas')); } catch (err) { return erroFicha(err, 'Não consegui carregar as respostas do Suporte Ativo.'); }
+  }
+  if (url.pathname === '/api/suporte-escalado/ativo-respostas/distribuir' && req.method === 'POST') {
+    try { return json(res, 200, await criarApi('/api/suporte-escalado/ativo-respostas/distribuir', await lerJson(req))); } catch (err) { return erroFicha(err, 'Não consegui distribuir as respostas.'); }
+  }
   if (url.pathname === '/api/suporte-escalado/transferir-em-massa' && req.method === 'POST') {
     try { return json(res, 200, await criarApi('/api/suporte-escalado/transferir-em-massa', await lerJson(req))); } catch (err) { return erroFicha(err, 'Não consegui transferir os tickets.'); }
   }

@@ -65,6 +65,7 @@ import rotasSpplRelatorio from './rotas/spplRelatorio.js';
 import rotasSpplLogistica from './rotas/spplLogistica.js';
 import rotasSpplAtivo from './rotas/spplAtivo.js';
 import rotasSuporteEscaladoNovoTicket from './rotas/suporteEscaladoNovoTicket.js';
+import rotasSuporteHumanoAtivo from './rotas/suporteHumanoAtivo.js';
 import { iniciarEnvioEquipe } from './novoTicketHumanoEnvios.js';
 import { iniciarEnvioAtivo } from './sppl/ativoEnvios.js';
 import rotasMonitSppl from './rotas/monitSppl.js';
@@ -445,6 +446,7 @@ await app.register(rotasSpplRelatorio);
 await app.register(rotasSpplLogistica);
 await app.register(rotasSpplAtivo);
 await app.register(rotasSuporteEscaladoNovoTicket);   // Suporte Humano: "Novo ticket" iniciado pela equipe (143)
+await app.register(rotasSuporteHumanoAtivo);   // Suporte Humano: respostas do Suporte Ativo para a gestora distribuir (152)
 await app.register(rotasMonitSppl);   // MONIT-SPPL (142): Monitoramento Logístico da Késsia
 await app.register(rotasPostmark);
 await app.register(rotasFormularios);
