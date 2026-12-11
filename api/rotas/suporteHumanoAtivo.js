@@ -16,6 +16,7 @@ import { resumoDaResposta, validarDistribuicao } from '../suporteHumanoAtivo.js'
 const quem = (req) => String(req.usuario?.nome || req.usuario?.email || 'desconhecido').slice(0, 120);
 const ehGestor = (req) => !!req.usuario.admin || !!req.usuario.gestorHumano || !!req.usuario.gestorEscalado;
 
+// Inclui os tickets criados pelo Monitoramento Logístico (criado_pelo_monit): também mandam e-mail e o cliente responde (11/12/2026, pedido do Lucas).
 // Depois de distribuída, as respostas seguintes seguem o fluxo normal do agente (migração 153) e não voltam para esta aba.
 // "Pendente" é a mesma regra da fila do Suporte Ativo (api/rotas/spplAtivo.js): resposta depois do último envio e depois do último "atendida".
 const PENDENTE = `rp.ultima_resposta_em IS NOT NULL AND rp.ultima_resposta_em > greatest(coalesce(t.atendida_em, '-infinity'), coalesce(ev.ultimo_envio_em, '-infinity'))
@@ -32,13 +33,13 @@ export default async function rotasSuporteHumanoAtivo(app) {
   app.get('/api/suporte-escalado/ativo-respostas', { ...auth, schema: { tags: ['Central de E-mail IA'], summary: 'Suporte Humano — respostas dos clientes ao Suporte Ativo, pendentes de distribuição (só admin e gestor)', security: seg } }, async (req) => {
     if (!ehGestor(req)) throw new ErroHttp(403, 'Só administradores e gestores veem as respostas do Suporte Ativo.');
     const { rows } = await query(
-      `SELECT t.id AS ticket_id, t.email, t.nome, t.produto, t.plataforma, t.numero_pedido, t.status_logistico, rp.respostas, ev.enviados, ev.ultimo_envio_em,
+      `SELECT t.id AS ticket_id, t.email, t.nome, t.produto, t.plataforma, t.numero_pedido, t.status_logistico, t.criado_pelo_monit AS monit, rp.respostas, ev.enviados, ev.ultimo_envio_em,
               ult.email_id, ult.assunto, ult.trecho, ult.data_email AS respondeu_em,
               c.id AS caso_id, c.status AS caso_status, b.id AS caso_board_id, b.nome AS agente
          ${JOINS}
          LEFT JOIN email_ia.suporte_escalado c ON lower(c.remetente_email) = lower(t.email)
          LEFT JOIN email_ia.suporte_escalado_boards b ON b.id = c.board_id
-        WHERE t.criado_pelo_monit IS NOT TRUE AND t.status_ticket <> 'fechado' AND ${PENDENTE}
+        WHERE t.status_ticket <> 'fechado' AND ${PENDENTE}
         ORDER BY rp.ultima_resposta_em ASC
         LIMIT 500`);
     return { total: rows.length, itens: rows };
@@ -68,7 +69,7 @@ export default async function rotasSuporteHumanoAtivo(app) {
         const { rows: [t] } = await cli.query(
           `SELECT t.id, t.email, t.nome, ev.enviados, ult.email_id, ult.assunto, ult.trecho
              ${JOINS}
-            WHERE t.id = $1 AND t.criado_pelo_monit IS NOT TRUE AND t.status_ticket <> 'fechado' AND ${PENDENTE}
+            WHERE t.id = $1 AND t.status_ticket <> 'fechado' AND ${PENDENTE}
             FOR UPDATE OF t`, [ticketId]);
         if (!t || !t.email) { await cli.query('ROLLBACK'); aberta = false; resultado.ignorados.push({ ticket_id: ticketId, motivo: 'Sem resposta pendente (alguém já tratou).' }); continue; }
         const email = String(t.email).trim().toLowerCase();

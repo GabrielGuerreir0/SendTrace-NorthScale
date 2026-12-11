@@ -757,7 +757,7 @@ function conteudoAtivo() {
   const itens = ativoRespostas;
   const nota = document.createElement('p');
   nota.className = 'rodape-nota';
-  nota.textContent = 'Respostas de clientes a e-mails do Suporte Ativo que ainda ninguém tratou (a mais antiga primeiro). Ao distribuir, a resposta vai para a fila do agente (1º ou 2º e-mail) e sai desta lista.';
+  nota.textContent = 'Respostas de clientes a e-mails do Suporte Ativo e do Monitoramento Logístico que ainda ninguém tratou (a mais antiga primeiro). Ao distribuir, a resposta vai para a fila do agente (1º ou 2º e-mail) e sai desta lista.';
   if (!itens.length) {
     const vazio = document.createElement('p');
     vazio.className = 'vazio-suave';
@@ -818,7 +818,7 @@ function conteudoAtivo() {
   marca.type = 'checkbox'; marca.checked = itens.every((r) => ativoSel.has(r.ticket_id)); marca.title = 'Marcar todas as respostas desta lista';
   marca.addEventListener('change', () => { for (const r of itens) (marca.checked ? ativoSel.add(r.ticket_id) : ativoSel.delete(r.ticket_id)); renderFila(); });
   th0.append(marca); cab.append(th0);
-  for (const t of ['E-mail do cliente', 'Pedido', 'Plataforma', 'Respondeu em', 'Resposta', 'Situação']) { const th = document.createElement('th'); th.textContent = t; cab.append(th); }
+  for (const t of ['E-mail do cliente', 'Origem', 'Pedido', 'Plataforma', 'Respondeu em', 'Resposta', 'Situação']) { const th = document.createElement('th'); th.textContent = t; cab.append(th); }
   const corpo = tabela.createTBody();
   const colunas = [
     { render: (r) => {
@@ -837,6 +837,7 @@ function conteudoAtivo() {
       if (r.nome) { const s2 = document.createElement('small'); s2.textContent = r.nome; d.append(s2); }
       return d;
     } },
+    { render: (r) => (r.monit ? 'Monitoramento' : 'Suporte Ativo') },
     { render: (r) => r.numero_pedido || '—' },
     { render: (r) => (r.plataforma ? tagPlataforma(r.plataforma) : '—') },
     { render: (r) => (r.respondeu_em ? dataHora(r.respondeu_em) : '—') },
