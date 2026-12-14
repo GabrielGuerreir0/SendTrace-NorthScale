@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { notaHistoricoEnviado, resumoDaResposta, validarDistribuicao, MAX_DISTRIBUIR } from './suporteHumanoAtivo.js';
+import { resumoDaResposta, validarDistribuicao, MAX_DISTRIBUIR } from './suporteHumanoAtivo.js';
 
 test('distribuição: aceita ids únicos e inteiros positivos e um board válido', () => {
   const v = validarDistribuicao({ ticket_ids: [5, 5, '7', 0, -1, 'x', 1.5], board_id: '3' });
@@ -24,16 +24,4 @@ test('resumo do card: diz que veio do Suporte Ativo, traz assunto e trecho enxut
   assert.ok(!r.includes('\n'));
   assert.ok(resumoDaResposta({ assunto: 'a', trecho: 'x'.repeat(5000), enviados: 1 }).length <= 1000);
   assert.equal(resumoDaResposta({ enviados: 1 }), 'Cliente respondeu a e-mail do Suporte Ativo.');
-});
-
-test('nota do histórico: traz assunto e texto do que enviamos, vazia sem envios e com limite por e-mail', () => {
-  assert.equal(notaHistoricoEnviado([]), null);
-  assert.equal(notaHistoricoEnviado(null), null);
-  const n = notaHistoricoEnviado([{ assunto: 'Your order', texto: 'Hi,\r\n\r\n\r\n\r\nyour package shipped.', enviado_em: '2026-12-10T15:00:00Z' }]);
-  assert.match(n, /^E-mail que enviamos ao cliente pelo Suporte Ativo/);
-  assert.match(n, /Assunto: Your order/);
-  assert.match(n, /Hi,\n\nyour package shipped\./);
-  const dois = notaHistoricoEnviado([{ assunto: 'a', texto: 'um' }, { assunto: 'b', texto: 'x'.repeat(9000) }]);
-  assert.match(dois, /^E-mails que enviamos/);
-  assert.ok(dois.length < 3000);
 });

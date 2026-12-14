@@ -44,6 +44,12 @@ export default async function rotasRespostasAgente(app) {
       ({ rows: mensagensSistema } = await query(
         `SELECT id, tipo, assunto, corpo_texto AS texto, enviado_em FROM email_ia.mensagens_sistema WHERE email = $1 ORDER BY enviado_em ASC LIMIT 20`, [email]));
     } catch (err) { if (err.code !== '42P01') throw err; }
+    // E-mails do Suporte Ativo / Monitoramento Logístico (saem pelo Postmark, não estão na caixa): entram na conversa como balão do sistema.
+    try {
+      const { rows: ativos } = await query(
+        `SELECT 'suporte_ativo' AS tipo, assunto, texto, enviado_em FROM sppl_ativo_envios WHERE lower(para_email) = $1 AND status = 'enviado' AND enviado_em IS NOT NULL ORDER BY enviado_em ASC LIMIT 20`, [email]);
+      mensagensSistema = [...mensagensSistema, ...ativos].sort((a, b) => new Date(a.enviado_em) - new Date(b.enviado_em));
+    } catch (err) { if (err.code !== '42P01') throw err; }
     return { respostas: rows, boas_vindas: boasVindas, mensagens_sistema: mensagensSistema };
   });
 }

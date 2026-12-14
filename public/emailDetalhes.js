@@ -259,7 +259,7 @@ export function itensDaConversa({ emails, respostasAgente = [], boasVindas = nul
     itens.push({ papel: 'boasvindas', t: new Date(boasVindas.enviada_em ?? 0), b: balaoConversa('boasvindas', '👋 Boas-vindas automática', `${boasVindas.assunto}\n\n${boasVindas.texto}`, boasVindas.enviada_em) });
   }
   // E-mails automáticos do sistema (ex.: regra dos 30 dias): texto exato que foi enviado, destacado, na hora do envio.
-  const ROTULO_SISTEMA = { pos_forms_30d: '📤 E-mail automático — regra dos 30 dias' };
+  const ROTULO_SISTEMA = { pos_forms_30d: '📤 E-mail automático — regra dos 30 dias', suporte_ativo: '📤 E-mail do Suporte Ativo' };
   for (const m of mensagensSistema) {
     itens.push({ papel: 'sistema', t: new Date(m.enviado_em ?? 0), b: balaoConversa('sistema', ROTULO_SISTEMA[m.tipo] ?? '📤 E-mail automático', `${m.assunto ? m.assunto + '\n\n' : ''}${m.texto}`, m.enviado_em) });
   }
