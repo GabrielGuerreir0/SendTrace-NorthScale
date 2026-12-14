@@ -11,7 +11,7 @@
 import { pool, query } from '../../server/db.js';
 import { ErroHttp } from '../comum.js';
 import { invalidar } from '../cacheCurto.js';
-import { resumoDaResposta, validarDistribuicao } from '../suporteHumanoAtivo.js';
+import { notaHistoricoEnviado, resumoDaResposta, validarDistribuicao } from '../suporteHumanoAtivo.js';
 
 const quem = (req) => String(req.usuario?.nome || req.usuario?.email || 'desconhecido').slice(0, 120);
 const ehGestor = (req) => !!req.usuario.admin || !!req.usuario.gestorHumano || !!req.usuario.gestorEscalado;
@@ -95,6 +95,11 @@ export default async function rotasSuporteHumanoAtivo(app) {
         }
         await cli.query('INSERT INTO email_ia.suporte_escalado_notas (suporte_escalado_id, autor, nota) VALUES ($1, $2, $3)',
           [casoId, por, `Distribuído a partir das respostas do Suporte Ativo para ${board.nome}.`]);
+        // o agente não vê o que foi enviado (saiu pelo Postmark, não está na caixa): anexa o histórico ao card
+        const { rows: enviados } = await cli.query(
+          `SELECT assunto, texto, enviado_em FROM (SELECT assunto, texto, enviado_em FROM sppl_ativo_envios WHERE ticket_id = $1 AND status = 'enviado' ORDER BY enviado_em DESC LIMIT 3) x ORDER BY enviado_em`, [ticketId]);
+        const historico = notaHistoricoEnviado(enviados);
+        if (historico) await cli.query('INSERT INTO email_ia.suporte_escalado_notas (suporte_escalado_id, autor, nota) VALUES ($1, $2, $3)', [casoId, 'Suporte Ativo', historico]);
         await cli.query('UPDATE sppl_ativo_tickets SET atendida_em = now(), atualizado_em = now() WHERE id = $1', [ticketId]);
         await cli.query(`INSERT INTO sppl_ativo_acoes (ticket_id, tipo, detalhe, por) VALUES ($1, 'distribuida', $2, $3)`,
           [ticketId, JSON.stringify({ board_id: board.id, agente: board.nome, caso_id: casoId, card_novo: !existente }), por]);
