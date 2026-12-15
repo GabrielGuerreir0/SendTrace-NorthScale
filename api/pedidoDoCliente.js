@@ -41,3 +41,23 @@ export async function plataformasPorEmail(emails) {
   ).catch(() => ({ rows: [] }));
   return new Map(rows.map((r) => [r.email, r.plataforma]));
 }
+
+/**
+ * Info produtos (MindRenew, NewLung — migração 155) que cada e-mail comprou ou tentou comprar, em lote (índice lower(email) de info_vendas).
+ * Devolve Map(email em minúsculas → [{ slug, nome }]); quem nunca passou por um info produto fica de fora. Erro de banco (ex.: tabela ainda não criada) vira Map vazio.
+ */
+export async function infoProdutosPorEmail(emails) {
+  const lista = [...new Set((emails ?? []).filter(Boolean).map((e) => String(e).toLowerCase()))];
+  if (!lista.length) return new Map();
+  const { rows } = await query(
+    `SELECT lower(v.email) AS email, p.slug, p.nome
+       FROM info_vendas v JOIN info_produtos p ON p.slug = v.produto_slug
+      WHERE lower(v.email) = ANY($1)
+      GROUP BY lower(v.email), p.slug, p.nome
+      ORDER BY p.nome`,
+    [lista],
+  ).catch(() => ({ rows: [] }));
+  const mapa = new Map();
+  for (const r of rows) { if (!mapa.has(r.email)) mapa.set(r.email, []); mapa.get(r.email).push({ slug: r.slug, nome: r.nome }); }
+  return mapa;
+}

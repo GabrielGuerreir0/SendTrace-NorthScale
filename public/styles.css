@@ -2095,6 +2095,7 @@ body[data-menu="fechado"] .menu-separador .menu-rotulo { display: none; }
 .tag-plat[data-plat="mundpay"]     { --tag: light-dark(#b52a72, #ee7db5); }
 .tag-plat[data-plat="paggins"]     { --tag: light-dark(#0b7d7d, #45c2c2); }
 .tag-plat[data-plat="tauk"]        { --tag: light-dark(#8a6d00, #e3bd3f); }
+.tag-plat[data-plat="infoproduto"]  { --tag: light-dark(#3b4fc4, #93a4ff); }   /* 155: info produto (MindRenew, NewLung) */
 /* Motivo e resumo colapsam do mesmo jeito (3 linhas, expande ao clicar no
    cartão) — antes só o resumo tinha teto, e um motivo comprido sozinho
    deixava os cartões da mesma coluna com alturas bem desiguais. */

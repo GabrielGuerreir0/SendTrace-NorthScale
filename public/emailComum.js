@@ -184,6 +184,15 @@ export const rotularPlataforma = (v) => rotular(LABEL_PLATAFORMA, v);
  * Plataforma de vendas como tag colorida (pedido da Késsia, 09/12/2026): o nome continua escrito, e a cor fixa por plataforma (styles.css, .tag-plat[data-plat])
  * deixa o suporte reconhecer de relance. A chave ignora caixa e símbolos ("DigiStore24" = "digistore24"); plataforma sem cor própria cai no cinza neutro.
  */
+/** 155: selo dos contatos vindos de info produto. `produtos`: [{ slug, nome }] (api/pedidoDoCliente.js › infoProdutosPorEmail). */
+export function tagInfoProduto(produtos) {
+  const tag = document.createElement('span');
+  tag.className = 'tag-plat';
+  tag.dataset.plat = 'infoproduto';
+  tag.title = 'Contato de cliente de info produto (venda pelo Stripe)';
+  tag.textContent = `📘 Info produto · ${(produtos ?? []).map((p) => p.nome).join(', ')}`;
+  return tag;
+}
 export function tagPlataforma(valor) {
   const tag = document.createElement('span');
   tag.className = 'tag-plat';

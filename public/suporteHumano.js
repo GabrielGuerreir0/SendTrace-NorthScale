@@ -3,7 +3,7 @@
  * Página própria no menu, separada do Suporte Escalado (Kanban): usa os MESMOS casos (email_ia.suporte_escalado), só que vistos pelo que está pendente de
  * resposta do agente, não pela coluna do card. O agente vê só o próprio board; administrador e gestor (papel do Suporte Escalado) veem todos.
  */
-import { $, api, kpiCard, renderTabela, botaoCopiar, debounce, baixarCsv, tagPlataforma } from './emailComum.js';
+import { $, api, kpiCard, renderTabela, botaoCopiar, debounce, baixarCsv, tagPlataforma, tagInfoProduto } from './emailComum.js';
 import { n, dataHora } from './format.js';
 import { abrirDetalheEscalado, abrirNoWebmail, ROTULO_TAG, etiquetaTier, rotuloDe, obterOpcoes } from './emailSuporteEscalado.js';
 import { botaoNovoTicket } from './suporteHumanoNovoTicket.js';
@@ -254,6 +254,7 @@ const SITUACOES_FILA = ['Ag. resposta do agente', 'Ag. resposta do cliente', 'Fo
 const MOTIVOS_FORA_FILA = ['Higienização', 'Reembolso direto pela plataforma', 'Fechado/resolvido pelo agente', 'Formulário - sem regra definida (conferir)', 'Finalizado - sem regra definida (conferir)', 'Outro - sem regra definida (conferir)'];
 const FILTROS_LISTA = [
   { chave: 'agente_id', rotulo: 'Agente', opcoes: (o) => (o.equipe ?? []).map((e) => [e.id, e.nome]) },
+  { chave: 'info_produto', rotulo: 'Info produto', opcoes: () => [['qualquer', 'Qualquer info produto'], ['mindrenew', 'MindRenew'], ['lungnew', 'NewLung']] },   // 155
   { chave: 'origem_ticket', rotulo: 'Quem abriu o ticket', opcoes: () => [['equipe', 'Iniciado pela equipe'], ['cliente', 'Aberto pelo cliente']] },   // 143: Novo ticket
   { chave: 'tag_motivo', rotulo: 'Motivo (tag automática)', opcoes: () => Object.entries(ROTULO_TAG) },
   { chave: 'motivo_contato', rotulo: 'Motivo do contato', opcoes: (o) => o.motivo_contato },
@@ -308,10 +309,23 @@ function irParaResultados() {
   else if (filaAba === 'resultados') filaAba = 'primeiro';
 }
 
+/** Plataforma da venda + (155) selo de info produto, lado a lado; '—' quando não há nenhum dos dois. */
+function celulaPlataforma(c) {
+  const tags = [];
+  if (c.plataforma_venda) tags.push(tagPlataforma(c.plataforma_venda));
+  if (c.info_produto?.length) tags.push(tagInfoProduto(c.info_produto));
+  if (!tags.length) return '—';
+  const caixa = document.createElement('span');
+  caixa.style.cssText = 'display:inline-flex;flex-wrap:wrap;gap:4px';
+  caixa.append(...tags);
+  return caixa;
+}
+
 function passaFiltros(c) {
   for (const f of FILTROS_LISTA) {
     const v = filtros[f.chave];
     if (f.chave === 'status_ticket' && statusDaAba(filaAba)) continue;
+    if (f.chave === 'info_produto') { if (v && !(c.info_produto ?? []).some((p) => v === 'qualquer' || p.slug === v)) return false; continue; }
     if (v && String(c[f.chave] ?? '') !== v) return false;
   }
   if (filtros.vence) {
@@ -331,7 +345,7 @@ const COLUNAS_RELATORIO = [
   ['Agente responsável', (r) => r.agente], ['Quem abriu o ticket', (r) => (r.origem_ticket === 'equipe' ? `Equipe${r.iniciado_por ? ` (${r.iniciado_por})` : ''}` : 'Cliente')], ['Status no Kanban', (r) => r.status_kanban],
   ['Situação na fila', (r) => r.situacao_fila], ['Motivo de estar fora da fila', (r) => r.motivo_fora_fila],
   ['Escalado em', (r) => dt(r.criado_em)], ['Iniciado em', (r) => dt(r.iniciado_em)], ['Finalizado em', (r) => dt(r.finalizado_em)],
-  ['Tag do motivo do contato', (r) => ROTULO_TAG[r.tag_motivo] || ''], ['Prioridade', (r) => (r.prioridade_nivel === 'alta' ? 'Alta' : r.prioridade_nivel === 'media' ? 'Média' : '')],
+  ['Info produto', (r) => (r.info_produto ?? []).map((p) => p.nome).join(' + ')], ['Tag do motivo do contato', (r) => ROTULO_TAG[r.tag_motivo] || ''], ['Prioridade', (r) => (r.prioridade_nivel === 'alta' ? 'Alta' : r.prioridade_nivel === 'media' ? 'Média' : '')],
   ['Alerta', (r) => ROTULO_ALERTA[r.alerta_ameaca] || ''],
   ['Última movimentação (de)', (r) => r.movido_de], ['Última movimentação (por)', (r) => (r.movido_em ? (r.movido_por || 'Sistema') : '')], ['Última movimentação (em)', (r) => dt(r.movido_em)],
   ['Produto', (r) => r.produto], ['Plataforma', (r) => r.plataforma], ['Status do pedido', (r) => r.status_pedido], ['Data da compra', (r) => dt(r.pedido_em)],
@@ -696,7 +710,7 @@ function renderFila() {
     : [
       { render: (c) => `#${c.id}` },
       { render: celulaEmail },
-      { render: (c) => (c.plataforma_venda ? tagPlataforma(c.plataforma_venda) : '—') },   // 09/12 (Lucas): tag colorida da plataforma de venda, visível antes de abrir o ticket
+      { render: celulaPlataforma },   // 09/12 (Lucas): tag colorida da plataforma de venda, visível antes de abrir o ticket
       { classe: 'esc-fila-assunto', render: (c) => c.assunto || '—' },
       { render: (c) => `${ROTULO_TAG[c.tag_motivo] || '—'}${c.ticket_reaberto_em ? ' · 🔁 reaberto' : ''}` },
       { render: (c) => c.detalhamento_motivo || '—' },

@@ -45,10 +45,13 @@ import { pool, query } from '../../server/db.js';
 import { ErroHttp } from '../comum.js';
 import sharp from 'sharp';
 import { memo, invalidar } from '../cacheCurto.js';
-import { pedidoDoCliente, plataformasPorEmail } from '../pedidoDoCliente.js';
+import { infoProdutosPorEmail, pedidoDoCliente, plataformasPorEmail } from '../pedidoDoCliente.js';
 
 /** 09/12: card do Kanban sem pedido ligado pelo e-mail original ainda mostra a plataforma da compra do cliente (busca em lote pelo e-mail do ticket). */
 async function comPlataformaDaVenda(itens) {
+  // 155: selo "Info produto" (MindRenew, NewLung) em todos os cards, mesmo nos que já têm pedido ligado.
+  const infos = await infoProdutosPorEmail(itens.map((i) => i.remetente_email));
+  for (const i of itens) i.info_produto = infos.get(String(i.remetente_email ?? '').toLowerCase()) ?? null;
   const semPlataforma = itens.filter((i) => !i.plataforma_pedido && i.remetente_email);
   if (!semPlataforma.length) return itens;
   const mapa = await plataformasPorEmail(semPlataforma.map((i) => i.remetente_email));

@@ -58,6 +58,8 @@ import rotasTrack17 from './rotas/track17.js';
 import { rodadaDiaria as rodadaDiariaReversaoIndireta } from './reversaoIndireta.js';
 import { rodadaPeriodica as rodadaReembolsoPlataforma } from './reembolsoPlataforma.js';
 import { rodadaPesquisaEstorno } from './pesquisaEstornoEnvio.js';
+import { rodarInfoStripe } from './infoProduto/stripe.js';
+import { rodarInfoEnvio } from './infoProduto/envio.js';
 import rotasSpplRegras from './rotas/spplRegras.js';
 import rotasSpplOcorrencias from './rotas/spplOcorrencias.js';
 import rotasSpplNaoEncontrados from './rotas/spplNaoEncontrados.js';
@@ -77,6 +79,7 @@ import rotasPostmark from './rotas/postmark.js';
 import rotasFormularios from './rotas/formularios.js';
 import rotasDescadastro from './rotas/descadastro.js';
 import rotasPesquisaEstorno from './rotas/pesquisaEstorno.js';
+import rotasInfoProdutos from './rotas/infoProdutos.js';
 import rotasRecorrencia from './rotas/recorrencia.js';
 import rotasDash from './rotas/dash.js';
 import rotasLeitura from './rotas/leitura.js';
@@ -451,6 +454,7 @@ await app.register(rotasMonitSppl);   // MONIT-SPPL (142): Monitoramento Logíst
 await app.register(rotasPostmark);
 await app.register(rotasFormularios);
 await app.register(rotasDescadastro);
+await app.register(rotasInfoProdutos);   // aba Info produtos (155/156): vendas do Stripe, etapas do pós-venda, chaves
 await app.register(rotasPesquisaEstorno);   // pesquisa de motivo de estorno (129): página pública /pesquisa + perguntas no painel
 await app.register(rotasRecorrencia);
 await app.register(rotasDash);
@@ -583,6 +587,16 @@ const rodarPesquisaEstorno = () => rodadaPesquisaEstorno((m) => app.log.info(m))
 setTimeout(rodarPesquisaEstorno, 150_000);
 const intervaloPesquisaEstorno = setInterval(rodarPesquisaEstorno, 10 * 60 * 1000);
 
+/* Info produtos (migração 155): vendas do MindRenew e do NewLung lidas do Stripe, a cada 5 min. Nasce DESLIGADA (`info_stripe_ativo = 'false'`) e sem STRIPE_API_KEY não faz nada. */
+const rodarInfoStripeAgora = () => rodarInfoStripe({ log: (m) => app.log.info(m) }).then((r) => { if (r.rodou) app.log.info(r, 'info produtos: Stripe lido'); }).catch((err) => app.log.error(err, 'falha ao ler o Stripe dos info produtos'));
+setTimeout(rodarInfoStripeAgora, 120_000);
+const intervaloInfoStripe = setInterval(rodarInfoStripeAgora, 5 * 60 * 1000);
+
+/* Pós-venda dos info produtos (migração 156): agenda e envia as etapas, a cada 5 min. Nasce DESLIGADO (`info_envio_ativo = 'false'`). */
+const rodarInfoEnvioAgora = () => rodarInfoEnvio({ log: (m) => app.log.info(m) }).then((r) => { if (r.rodou && (r.agendadas || r.enviados || r.ignorados || r.falhas)) app.log.info(r, 'info produtos: pós-venda'); }).catch((err) => app.log.error(err, 'falha no pós-venda dos info produtos'));
+setTimeout(rodarInfoEnvioAgora, 150_000);
+const intervaloInfoEnvio = setInterval(rodarInfoEnvioAgora, 5 * 60 * 1000);
+
 /* Indicadores gerenciais (migração 110): Reembolso total / Chargeback após o 1º e-mail, preenchidos sozinhos (só campos vazios), a cada 30 min. */
 const INDICADORES_INTERVALO_MS = 30 * 60 * 1000;
 const atualizarIndicadoresGerenciais = async () => {
@@ -613,6 +627,8 @@ for (const sinal of ['SIGINT', 'SIGTERM']) {
     clearInterval(intervaloReversaoIndireta);
     clearInterval(intervaloReembolsoPlataforma);
     clearInterval(intervaloPesquisaEstorno);
+    clearInterval(intervaloInfoStripe);
+    clearInterval(intervaloInfoEnvio);
     clearInterval(intervaloFechamento);
     clearInterval(intervaloIndicadores);
     clearInterval(intervaloRegistro17Track);

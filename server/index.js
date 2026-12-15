@@ -2085,6 +2085,22 @@ async function atender(req, res, url, sessao) {
     return json(res, 404, { erro: 'Rota não encontrada.' });
   }
 
+  /* ── aba "Info produtos" (migrações 155/156): repasse para a API. Escrever exige administrador — quem confere é a API. ── */
+  if (url.pathname.startsWith('/api/info-produtos/')) {
+    const resto = url.pathname.slice('/api/info-produtos/'.length).replace(/\/+$/, '');
+    if (req.method === 'GET' && resto === 'resumo') return json(res, 200, await obterApi('/api/info-produtos/resumo/'));
+    if (req.method === 'GET' && resto === 'etapas') return json(res, 200, await obterApi('/api/info-produtos/etapas/'));
+    if (req.method === 'GET' && resto === 'vendas') {
+      const limite = inteiroOuNulo(url.searchParams.get('limite'));
+      if (limite === false) return json(res, 400, { erro: 'limite inválido' });
+      return json(res, 200, await obterApi('/api/info-produtos/vendas/', { limite: limite ?? 100, produto: textoOuNulo(url.searchParams.get('produto')) ?? '' }));
+    }
+    if (req.method === 'POST' && resto === 'etapas') return json(res, 200, await criarApi('/api/info-produtos/etapas/', await lerJson(req, 32 * 1024)));
+    if (req.method === 'POST' && resto === 'config') return json(res, 200, await criarApi('/api/info-produtos/config/', await lerJson(req)));
+    if (req.method === 'POST' && resto === 'teste') return json(res, 200, await criarApi('/api/info-produtos/teste/', await lerJson(req)));
+    return json(res, 404, { erro: 'Rota não encontrada.' });
+  }
+
   if (url.pathname === '/api/visao-geral') {
     const q = url.searchParams;
     const dias = inteiroOuNulo(q.get('dias'));

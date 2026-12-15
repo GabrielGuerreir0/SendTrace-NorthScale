@@ -9,7 +9,7 @@
  */
 import {
   $, api, debounce, kpiCard, paginar, montarPaginacao, botaoCopiar, abrirFicha,
-  tooltip, renderTabela, rotularPlataforma, tagPlataforma,
+  tooltip, renderTabela, rotularPlataforma, tagPlataforma, tagInfoProduto,
 } from './emailComum.js';
 import { n, relativo, dataHora, duracaoH } from './format.js';
 import { desenharColunas } from './charts.js';
@@ -690,6 +690,7 @@ export function abrirDetalheEscalado(item) {
       { rotulo: 'Iniciado em', valor: item.iniciado_em ? dataHora(item.iniciado_em) : '—' },
       { rotulo: 'Finalizado em', valor: item.finalizado_em ? dataHora(item.finalizado_em) : '—' },
       { rotulo: 'Tag do motivo do contato', valor: ROTULO_TAG[item.tag_motivo] || '—' },
+      item.info_produto?.length && { rotulo: 'Info produto', valor: item.info_produto.map((p) => p.nome).join(' + ') },
       { rotulo: 'Prioridade', valor: ROTULO_NIVEL[item.prioridade_nivel] || '—' },
       { rotulo: 'Tier do pedido', valor: etiquetaTier(item) ? (() => { const w = document.createElement('span'); w.append(etiquetaTier(item)); w.append(document.createTextNode(` US$ ${Number(item.valor_pedido_usd).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)); return w; })() : '—' },
       { rotulo: 'Alerta', valor: alertaEl },
@@ -1971,6 +1972,12 @@ function criarCard(item) {
   linhaPlataforma.className = 'esc-card-plataforma';
   linhaPlataforma.textContent = `✉ ${plataformaTxt}`;
   card.append(linhaPlataforma);
+  if (item.info_produto?.length) {   // 155: contato de cliente de info produto (MindRenew, NewLung)
+    const info = document.createElement('div');
+    info.className = 'esc-card-tags';
+    info.append(tagInfoProduto(item.info_produto));
+    card.append(info);
+  }
 
   if (item.tag_motivo) {
     const tags = document.createElement('div');

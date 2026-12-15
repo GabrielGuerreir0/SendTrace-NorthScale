@@ -14,6 +14,7 @@ import { ErroHttp } from '../comum.js';
 import { memo } from '../cacheCurto.js';
 import { lerPeriodo, descreverPeriodo } from '../periodo.js';
 import { SITUACAO_FILA_SQL, MOTIVO_FORA_FILA_SQL, ORIGEM_TICKET_SQL } from './suporteEscaladoFila.js';
+import { infoProdutosPorEmail } from '../pedidoDoCliente.js';
 
 const HOJE = "(date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo')";
 const LIMITE = 20000;
@@ -101,7 +102,10 @@ export default async function rotasSuporteEscaladoRelatorios(app) {
         LIMIT ${LIMITE + 1}`,
       valores,
     );
-    return { truncado: rows.length > LIMITE, linhas: rows.slice(0, LIMITE) };
+    const linhas = rows.slice(0, LIMITE);
+    const infos = await infoProdutosPorEmail(linhas.map((r) => r.remetente_email));   // 155: coluna "Info produto" do relatório
+    for (const r of linhas) r.info_produto = infos.get(String(r.remetente_email ?? '').toLowerCase()) ?? null;
+    return { truncado: rows.length > LIMITE, linhas };
   });
 
   app.get('/api/suporte-escalado/dashboard-propriedades', {

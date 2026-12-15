@@ -21,6 +21,7 @@ export const PAGINAS = [
   { chave: 'suportehumano', rotulo: 'Suporte Humano' },
   { chave: 'relatorioia', rotulo: 'Relatório de Métricas' },
   { chave: 'pesquisa', rotulo: 'Pesquisa de estorno' },
+  { chave: 'infoprodutos', rotulo: 'Info produtos' },
   { chave: 'monitoperar', rotulo: 'MONIT-SPPL: registrar tratativas e enviar e-mails' },   // permissão (13.7 do PDF da Késsia), não é uma aba
 ];
 export const CHAVES = PAGINAS.map((p) => p.chave);
@@ -61,6 +62,7 @@ const MAPA = [
   ['/api/imagem', ['galeriaia', 'detalhesia', 'ticketsia', 'suporteescalado', 'suportehumano']],
   ['/api/relatorio', ['relatorioia']],
   ['/api/pesquisa-estorno', ['pesquisa']],
+  ['/api/info-produtos', ['infoprodutos']],
   ['/api/postmark', ['postmark']],
   ['/api/metricas/rastreio', ['rastreio']],
   ['/api/rastreio', ['rastreio']],

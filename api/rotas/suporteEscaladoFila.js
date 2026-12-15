@@ -12,7 +12,7 @@
 import { query } from '../../server/db.js';
 import { ErroHttp } from '../comum.js';
 import { memo } from '../cacheCurto.js';
-import { plataformasPorEmail } from '../pedidoDoCliente.js';
+import { infoProdutosPorEmail, plataformasPorEmail } from '../pedidoDoCliente.js';
 import { lerPeriodo, descreverPeriodo } from '../periodo.js';
 
 const ABERTOS = "('pendente', 'iniciado', 'lead_respondeu', 'esperando_resposta', 'em_analise', 'pendente_consulta', 'pendente_recorrencia')";
@@ -31,6 +31,7 @@ const FILTROS_SQL = {
   deducao_min: { col: 'fi.deducao_frascos_usd', op: '>=', num: true }, deducao_max: { col: 'fi.deducao_frascos_usd', op: '<=', num: true },
   valor_reembolsar_min: { col: 'fi.valor_a_reembolsar_usd', op: '>=', num: true }, valor_reembolsar_max: { col: 'fi.valor_a_reembolsar_usd', op: '<=', num: true },
   agente_id: { col: 's.board_id', num: true },   // 5º momento, item 9: filtro por nome do agente (id do board)
+  info_produto: { sql: (ph) => `EXISTS (SELECT 1 FROM info_vendas iv WHERE lower(iv.email) = lower(s.remetente_email) AND (${ph}::text = 'qualquer' OR iv.produto_slug = ${ph}::text))` },   // 155: contato vindo de info produto (MindRenew, NewLung)
   origem_ticket: { sql: (ph) => `${ORIGEM_TICKET_SQL} = ${ph}` },   // 143: 'equipe' (Novo ticket) × 'cliente' (o cliente abriu)
   situacao_fila: { sql: (ph) => `${SITUACAO_FILA_SQL} = ${ph}` }, motivo_fora_fila: { sql: (ph) => `${MOTIVO_FORA_FILA_SQL} = ${ph}` },   // 20/10: na fila × fora da fila
   ajuda_para_id: { sql: (ph) => `EXISTS (SELECT 1 FROM email_ia.suporte_escalado_ajuda a WHERE a.suporte_escalado_id = s.id AND a.para_board_id = ${ph})`, num: true },
@@ -221,6 +222,9 @@ export default async function rotasSuporteEscaladoFila(app) {
     // 09/12: plataforma da compra de cada cliente (tag colorida na lista, antes de abrir o ticket) — uma consulta em lote pelos e-mails da lista.
     const plataformas = await plataformasPorEmail(casos.map((c) => c.remetente_email));
     for (const c of casos) c.plataforma_venda = plataformas.get(String(c.remetente_email ?? '').toLowerCase()) ?? null;
+    // 155: selo "Info produto" (MindRenew, NewLung), também em lote pelos e-mails da lista.
+    const infos = await infoProdutosPorEmail(casos.map((c) => c.remetente_email));
+    for (const c of casos) c.info_produto = infos.get(String(c.remetente_email ?? '').toLowerCase()) ?? null;
     const sla = (primeira) => {
       const l = slaRes.rows.find((x) => x.primeira === primeira);
       return { media_min: l && l.media_min != null ? Math.round(Number(l.media_min)) : null, medidas: l?.medidas ?? 0, dentro: l?.dentro ?? 0 };
