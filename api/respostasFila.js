@@ -5,6 +5,7 @@
  */
 import { query } from '../server/db.js';
 import { enviarRespostaSuporte, respostaConfigurada } from '../server/emailSuporte.js';
+import { identidadeDoCliente } from './infoProduto/identidade.js';
 import { invalidar } from './cacheCurto.js';
 
 const MAX_TENTATIVAS = 3;
@@ -35,8 +36,9 @@ async function enviarUma(r, log) {
     );
     const base = (r.assunto || ultimo?.assunto || 'Your support request').replace(/^\s*(re|res)\s*:\s*/i, '');
     const { rows: anexos } = await query(`SELECT nome, mime_type, conteudo FROM email_ia.respostas_anexos WHERE fila_id = $1 ORDER BY id`, [r.id]);
+    const identidade = await identidadeDoCliente(r.para_email);   // ticket de info produto responde como support@mydigitalaccess.site
     const envio = await enviarRespostaSuporte({
-      para: r.para_email, assunto: `Re: ${base}`, texto: r.texto, inReplyTo: ultimo?.message_id || undefined, messageId: r.message_id, anexos,
+      para: r.para_email, assunto: `Re: ${base}`, texto: r.texto, inReplyTo: ultimo?.message_id || undefined, messageId: r.message_id, anexos, identidade,
     });
     await query(
       `INSERT INTO email_ia.respostas_agente (message_id, in_reply_to, para_email, assunto, corpo_texto, enviado_em, caso_id, board_id)

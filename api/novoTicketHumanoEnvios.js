@@ -15,6 +15,7 @@
  */
 import { query, pool } from '../server/db.js';
 import { enviarRespostaSuporte, respostaConfigurada } from '../server/emailSuporte.js';
+import { identidadeDoCliente } from './infoProduto/identidade.js';
 import { invalidar } from './cacheCurto.js';
 
 const MAX_TENTATIVAS = 3;
@@ -69,7 +70,7 @@ async function enviarUm(r, log) {
         : 'O ticket não pôde ser criado (as respostas deste cliente estão isoladas no Suporte Ativo). Nada foi enviado.', ex?.id ?? null);
       return;
     }
-    const envio = await enviarRespostaSuporte({ para: email, assunto: r.assunto, texto: r.texto, copiarEnviados: false });
+    const envio = await enviarRespostaSuporte({ para: email, assunto: r.assunto, texto: r.texto, copiarEnviados: false, identidade: await identidadeDoCliente(email) });
     // o gatilho de INSERT marca ultimo_email_cliente_em = agora; o cliente ainda não escreveu: NULL (a "vez do agente" só liga quando ele responder)
     await cli.query(
       `UPDATE email_ia.suporte_escalado SET primeira_resposta_agente_em = $2, ultima_resposta_agente_em = $2, iniciado_pela_equipe_em = $2, ultimo_email_cliente_em = NULL, atualizado_em = $2 WHERE id = $1`,

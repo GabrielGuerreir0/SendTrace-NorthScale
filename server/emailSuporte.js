@@ -25,25 +25,38 @@ const PORTA = Number(env.SUPORTE_SMTP_PORT) || 465;
 const DE = env.SUPORTE_SMTP_DE || (USUARIO && USUARIO.includes('@') ? `NorthScale Support <${USUARIO}>` : null);
 const PASTA_ENVIADOS = env.SUPORTE_PASTA_ENVIADOS || 'INBOX.Sent';
 
-export const respostaConfigurada = Boolean(USUARIO && SENHA && DE);
+/**
+ * Identidades de envio. `padrao` = support@northsupplements.online (produtos físicos). `info` = support@mydigitalaccess.site, a caixa dos info produtos
+ * (MindRenew, NewLung — 15/12/2026): resposta de agente a ticket de info produto NUNCA sai pela caixa padrão.
+ *   INFO_SUPORTE_USUARIO / INFO_SUPORTE_SENHA (login da caixa na Hostinger) · INFO_SUPORTE_DE (padrão: "Customer Support <usuario>")
+ */
+const IDENTIDADES = {
+  padrao: { usuario: USUARIO, senha: SENHA, de: DE },
+  info: { usuario: env.INFO_SUPORTE_USUARIO, senha: env.INFO_SUPORTE_SENHA, de: env.INFO_SUPORTE_DE || (env.INFO_SUPORTE_USUARIO ? `Customer Support <${env.INFO_SUPORTE_USUARIO}>` : null) },
+};
+const identidadeConfigurada = (i) => Boolean(i.usuario && i.senha && i.de);
+export const respostaConfigurada = identidadeConfigurada(IDENTIDADES.padrao);
+export const infoRespostaConfigurada = identidadeConfigurada(IDENTIDADES.info);
 /** Domínio do Message-ID (o mesmo do remetente), para a rota definir o id antes do envio. */
 export const dominioDeEnvio = () => (DE?.match(/@([^>\s]+)/)?.[1] ?? 'localhost').replace(/>$/, '');
 
-let transporte = null;
-function obterTransporte() {
-  if (transporte) return transporte;
-  transporte = nodemailer.createTransport({
-    host: HOST, port: PORTA, secure: PORTA === 465, auth: { user: USUARIO, pass: SENHA }, pool: true, maxConnections: 2,
+const transportes = {};
+function obterTransporte(ident = 'padrao') {
+  if (transportes[ident]) return transportes[ident];
+  const i = IDENTIDADES[ident];
+  transportes[ident] = nodemailer.createTransport({
+    host: HOST, port: PORTA, secure: PORTA === 465, auth: { user: i.usuario, pass: i.senha }, pool: true, maxConnections: 2,
     connectionTimeout: 12000, greetingTimeout: 8000, socketTimeout: 30000,
   });
-  return transporte;
+  return transportes[ident];
 }
 
 /** Copia a mensagem enviada para a pasta Enviados (o SMTP não faz isso sozinho). Falha aqui não desfaz o envio. */
-async function copiarParaEnviados(raw) {
+async function copiarParaEnviados(raw, ident = 'padrao') {
+  const i = IDENTIDADES[ident];
   const client = new ImapFlow({
     host: env.IMAP_HOST || 'imap.hostinger.com', port: Number(env.IMAP_PORT) || 993, secure: true,
-    auth: { user: USUARIO, pass: SENHA }, logger: false,
+    auth: { user: i.usuario, pass: i.senha }, logger: false,
   });
   await client.connect();
   try {
@@ -54,21 +67,23 @@ async function copiarParaEnviados(raw) {
 }
 
 /** Envia a resposta. Devolve `{ messageId, enviadoEm, copiadoParaEnviados }`; lança se o SMTP recusar. */
-export async function enviarRespostaSuporte({ para, assunto, texto, inReplyTo, references, messageId: idDefinido, anexos = [], copiarEnviados = true }) {
-  if (!respostaConfigurada) throw Object.assign(new Error('Envio de resposta não configurado neste servidor.'), { naoConfigurado: true });
-  const dominio = (DE.match(/@([^>\s]+)/)?.[1] ?? 'localhost').replace(/>$/, '');
+export async function enviarRespostaSuporte({ para, assunto, texto, inReplyTo, references, messageId: idDefinido, anexos = [], copiarEnviados = true, identidade = 'padrao' }) {
+  const ident = IDENTIDADES[identidade] ? identidade : 'padrao';
+  const { usuario: USUARIO_ENVIO, de: DE_ENVIO } = IDENTIDADES[ident];
+  if (!identidadeConfigurada(IDENTIDADES[ident])) throw Object.assign(new Error(ident === 'info' ? 'Envio pela caixa dos info produtos não configurado neste servidor (falta INFO_SUPORTE_USUARIO/INFO_SUPORTE_SENHA).' : 'Envio de resposta não configurado neste servidor.'), { naoConfigurado: true });
+  const dominio = (DE_ENVIO.match(/@([^>\s]+)/)?.[1] ?? 'localhost').replace(/>$/, '');
   const messageId = idDefinido || `<${randomUUID()}@${dominio}>`;
   const enviadoEm = new Date();
   const opcoes = {
     // 4º momento, item 1: o texto do agente tem marcação leve (**negrito**, _itálico_, listas, [link](url)) → HTML + versão em texto puro.
-    from: DE, to: para, subject: assunto, text: mdParaTexto(texto), html: mdParaHtml(texto), messageId, date: enviadoEm,
+    from: DE_ENVIO, to: para, subject: assunto, text: mdParaTexto(texto), html: mdParaHtml(texto), messageId, date: enviadoEm,
     ...(anexos.length ? { attachments: anexos.map((a) => ({ filename: a.nome, contentType: a.mime_type, content: a.conteudo })) } : {}),
     ...(inReplyTo ? { inReplyTo, references: references || inReplyTo } : {}),
   };
   const raw = await new MailComposer(opcoes).compile().build();
-  await obterTransporte().sendMail({ envelope: { from: USUARIO, to: [para] }, raw });
+  await obterTransporte(ident).sendMail({ envelope: { from: USUARIO_ENVIO, to: [para] }, raw });
   let copiado = true;
   // copiarEnviados=false (Suporte Ativo do SPPL): a cópia em Enviados faria o leitor de Enviados registrar a mensagem como resposta de agente e mover cards do Escalado
-  if (copiarEnviados) { try { await copiarParaEnviados(raw); } catch { copiado = false; } } else copiado = false;
+  if (copiarEnviados) { try { await copiarParaEnviados(raw, ident); } catch { copiado = false; } } else copiado = false;
   return { messageId, enviadoEm, copiadoParaEnviados: copiado };
 }
