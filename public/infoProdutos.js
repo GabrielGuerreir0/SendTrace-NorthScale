@@ -71,12 +71,12 @@ function listaInsights(insights) {
 
 function linhaHeroi(p) {
   const k = p.k;
-  const secao = el('section', 'linha-heroi');
+  const secao = el('section', 'linha-heroi ip-linha-heroi');
   const heroi = el('div', 'cartao heroi');
   const porProduto = (p.produtos || []).map((x) => `${x.nome} ${n(x.vendas_30d)}`).join(' · ');
   heroi.append(el('p', 'heroi-rotulo', 'Vendas nos últimos 30 dias'), el('p', 'heroi-valor', n(k.pagas_30d)),
     el('p', 'heroi-nota', `${porProduto || 'sem vendas ainda'} · ${usd(k.receita_30d)} de receita líquida`));
-  const kpis = el('div', 'kpis');
+  const kpis = el('div', 'kpis ip-kpis');
   const irVendas = (status) => () => { S.fVendas.status = status; irPara('vendas'); };
   kpis.append(
     kpiCard({ icone: '●', tom: 'em_dia', rotulo: 'Vendas 24 h', valor: n(k.pagas_24h), nota: `${n(k.pagas_24h_ant)} nas 24 h anteriores`, onClick: irVendas('') }),
@@ -171,9 +171,9 @@ function montarVisao() {
   const emails = el('div', 'cartao');
   const cabE = el('header', 'cartao-cabeca'); const tE = el('div'); tE.append(el('h2', null, 'E-mails do pós-venda'), el('p', 'cartao-sub', 'O que já saiu, o que espera na fila e o que deixou de sair por segurança.')); cabE.append(tE);
   emails.append(cabE, funilEmails(p.funil_emails));
-  const l1 = el('section', 'grade-3'); l1.append(graficoCard('Vendas por dia', 'Cobranças aprovadas nos últimos 14 dias (horário de São Paulo).', 'ip-graf-vendas'), atencao);
-  const l2 = el('section', 'grade-3'); l2.append(graficoCard('Receita por dia', 'Valor das vendas sem reembolso total, em dólares, últimos 14 dias.', 'ip-graf-receita'), emails);
-  const l3 = el('section', 'grade-3'); l3.append(graficoCard('E-mails enviados por dia', 'Mensagens do pós-venda entregues ao Postmark, últimos 14 dias.', 'ip-graf-emails'));
+  const l1 = el('section', 'grade-3 ip-par'); l1.append(graficoCard('Vendas por dia', 'Cobranças aprovadas nos últimos 14 dias (horário de São Paulo).', 'ip-graf-vendas'), atencao);
+  const l2 = el('section', 'grade-3 ip-par'); l2.append(graficoCard('Receita por dia', 'Valor das vendas sem reembolso total, em dólares, últimos 14 dias.', 'ip-graf-receita'), emails);
+  const l3 = el('section', 'grade-3 ip-par'); l3.append(graficoCard('E-mails enviados por dia', 'Mensagens do pós-venda entregues ao Postmark, últimos 14 dias.', 'ip-graf-emails'));
   alvo.replaceChildren(listaInsights(p.insights), linhaHeroi(p), cartoesProduto(p.produtos || []), l1, l2, l3);
   requestAnimationFrame(desenharGraficosVisao);
 }

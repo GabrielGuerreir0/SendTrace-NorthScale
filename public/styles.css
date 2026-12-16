@@ -3443,3 +3443,33 @@ body[data-menu="fechado"] .menu-nav .menu-separador { margin: 10px 8px 6px; padd
 .ip-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; padding: 0 16px 12px; }
 @media (max-width: 900px) { .ip-edita { grid-template-columns: 1fr; } .ip-previa { height: 420px; } }
 
+
+/* Info produtos: responsividade (herói + 8 KPIs em grade fixa, pares de cartões, abas e tabelas) */
+.ip-linha-heroi { grid-template-columns: minmax(200px, 1fr) 3fr; align-items: stretch; }
+.ip-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ip-kpis .kpi-valor { font-size: clamp(20px, 2.1vw, 27px); overflow-wrap: anywhere; }
+.ip-par { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.ip-par > .span-2 { grid-column: auto; }
+.ip-par > .cartao:only-child { grid-column: 1 / -1; }
+.subabas { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.subabas::-webkit-scrollbar { display: none; }
+.subabas .subaba-btn { flex: none; white-space: nowrap; }
+.ip-tabela-cartao table { min-width: 560px; }
+@media (max-width: 1200px) {
+  .ip-linha-heroi { grid-template-columns: 1fr; }
+  .ip-linha-heroi .heroi { align-items: flex-start; }
+}
+@media (max-width: 900px) {
+  .ip-par { grid-template-columns: minmax(0, 1fr); }
+  .familias-grade { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .ip-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ip-kpis .kpi { padding: 12px; }
+  .ip-chave { align-items: flex-start; }
+  .ip-acoes > * { flex: 1 1 auto; }
+  .ip-filtros > * { flex: 1 1 140px; }
+}
+@media (max-width: 380px) { .ip-kpis { grid-template-columns: minmax(0, 1fr); } }
+.ip-kpis .kpi-rotulo { overflow-wrap: anywhere; min-width: 0; }
+@media (max-width: 640px) { .ip-kpis .kpi-rotulo { letter-spacing: .02em; font-size: 9.5px; } }
