@@ -2131,8 +2131,20 @@
     <p class="vg-heroi-eyebrow">SendTrace <span aria-hidden="true">/</span> <b>Info produtos</b></p>
     <h2 class="vg-heroi-titulo">MindRenew, NewLung e o <em>pós-venda deles.</em></h2>
     <p class="vg-heroi-sub">Vendas lidas do Stripe, e-mails de confirmação com o link de acesso e as etapas seguintes. Fluxo separado da régua dos produtos físicos.</p>
+    <div class="subabas" role="tablist" aria-label="Seções de Info produtos">
+      <button class="subaba-btn" id="ip-subaba-btn-visao" type="button" role="tab" aria-selected="true">Visão geral</button>
+      <button class="subaba-btn" id="ip-subaba-btn-fluxo" type="button" role="tab" aria-selected="false">Fluxo do pós-venda</button>
+      <button class="subaba-btn" id="ip-subaba-btn-vendas" type="button" role="tab" aria-selected="false">Vendas</button>
+      <button class="subaba-btn" id="ip-subaba-btn-emails" type="button" role="tab" aria-selected="false">E-mails enviados</button>
+      <button class="subaba-btn" id="ip-subaba-btn-config" type="button" role="tab" aria-selected="false">Configuração</button>
+    </div>
   </header>
-  <div id="ip-raiz"><p class="vazio-suave">Carregando…</p></div>
+  <p class="janela-msg" id="ip-msg" hidden></p>
+  <div id="ip-sub-visao"><p class="vazio-suave">Carregando…</p></div>
+  <div id="ip-sub-fluxo" hidden></div>
+  <div id="ip-sub-vendas" hidden></div>
+  <div id="ip-sub-emails" hidden></div>
+  <div id="ip-sub-config" hidden></div>
 </main>
 
 <main class="conteudo" id="aba-relatorioia" hidden>

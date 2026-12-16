@@ -79,7 +79,7 @@ const el = (tag, classe, texto) => {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function svgGlifo(glifo) {
+export function svgGlifo(glifo) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
   svg.setAttribute('aria-hidden', 'true');
@@ -170,7 +170,7 @@ function rotuloEspera(origem, destino) {
  * engolido na fase de captura, senão soltar em cima de um nó abriria a
  * mensagem sem ninguém ter pedido.
  */
-function ligarArrasto(alvo, aoComecar) {
+export function ligarArrasto(alvo, aoComecar) {
   let apertado = false;
   let arrastou = false;
   let x0 = 0; let y0 = 0; let sx = 0; let sy = 0;

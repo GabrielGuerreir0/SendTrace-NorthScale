@@ -2090,6 +2090,13 @@ async function atender(req, res, url, sessao) {
     const resto = url.pathname.slice('/api/info-produtos/'.length).replace(/\/+$/, '');
     if (req.method === 'GET' && resto === 'resumo') return json(res, 200, await obterApi('/api/info-produtos/resumo/'));
     if (req.method === 'GET' && resto === 'etapas') return json(res, 200, await obterApi('/api/info-produtos/etapas/'));
+    if (req.method === 'GET' && resto === 'painel') return json(res, 200, await obterApi('/api/info-produtos/painel/'));
+    if (req.method === 'GET' && resto === 'envios') {
+      const limite = inteiroOuNulo(url.searchParams.get('limite'));
+      if (limite === false) return json(res, 400, { erro: 'limite inválido' });
+      return json(res, 200, await obterApi('/api/info-produtos/envios/', { limite: limite ?? 100, status: textoOuNulo(url.searchParams.get('status')) ?? '', etapa_id: inteiroOuNulo(url.searchParams.get('etapa_id')) || '' }));
+    }
+    if (req.method === 'POST' && resto === 'previa') return json(res, 200, await criarApi('/api/info-produtos/previa/', await lerJson(req, 32 * 1024)));
     if (req.method === 'GET' && resto === 'vendas') {
       const limite = inteiroOuNulo(url.searchParams.get('limite'));
       if (limite === false) return json(res, 400, { erro: 'limite inválido' });

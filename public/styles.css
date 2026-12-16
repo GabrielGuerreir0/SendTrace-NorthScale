@@ -3423,3 +3423,23 @@ button.vg-emp-seg:hover { filter: brightness(1.12); }
 .menu-nav .menu-item { padding: 8px 10px; }
 .menu-nav .menu-item:hover { background: rgba(91, 200, 255, .08); }
 body[data-menu="fechado"] .menu-nav .menu-separador { margin: 10px 8px 6px; padding: 0; height: 0; border-top: 1px solid rgba(91, 200, 255, .2); }
+
+/* Info produtos (155/156): editor de etapa com prévia do e-mail, e pequenos ajustes de layout da aba */
+.ip-edita { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; padding: 18px; width: 100%; box-sizing: border-box; }
+.ip-edita input[type="checkbox"] { width: auto; }
+.ip-edita h3 { margin: 0 0 4px; }
+.ip-edita .ip-col { display: grid; gap: 10px; align-content: start; }
+.ip-edita label.ip-campo { display: grid; gap: 4px; font-size: 13px; color: var(--tinta); }
+.ip-edita input, .ip-edita select, .ip-edita textarea { font: inherit; font-size: 14px; width: 100%; box-sizing: border-box; }
+.ip-previa-cab { margin: 0; font-size: 12px; color: var(--tinta-suave, var(--eixo)); }
+.ip-previa-cab b { color: var(--tinta); }
+.ip-previa { width: 100%; height: 560px; border: 1px solid var(--borda); border-radius: 10px; background: #fff; }
+.ip-acoes { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
+.ip-bloco-chaves { display: grid; gap: 14px; padding: 4px 18px 18px; }
+.ip-chave { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.ip-chave p { margin: 2px 0 0; }
+.ip-lista-simples { margin: 0; padding: 0 18px 18px 36px; display: grid; gap: 6px; font-size: 14px; }
+.ip-tabela-cartao { overflow: auto; padding: 0 16px 10px; }
+.ip-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; padding: 0 16px 12px; }
+@media (max-width: 900px) { .ip-edita { grid-template-columns: 1fr; } .ip-previa { height: 420px; } }
+
