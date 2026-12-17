@@ -22,6 +22,7 @@ export const PAGINAS = [
   { chave: 'relatorioia', rotulo: 'Relatório de Métricas' },
   { chave: 'pesquisa', rotulo: 'Pesquisa de estorno' },
   { chave: 'infoprodutos', rotulo: 'Info produtos' },
+  { chave: 'infoprodutoseditar', rotulo: 'Info produtos: editar o fluxo de pós-venda e mandar e-mail de teste' },   // permissão (não é uma aba): exige também a página Info produtos
   { chave: 'monitoperar', rotulo: 'MONIT-SPPL: registrar tratativas e enviar e-mails' },   // permissão (13.7 do PDF da Késsia), não é uma aba
 ];
 export const CHAVES = PAGINAS.map((p) => p.chave);
@@ -34,6 +35,9 @@ export const papeisDaPagina = (pagina) => PAPEIS[pagina] ?? ['usuario'];
  * Opera: administrador, token de serviço (integração) e quem tem a página `monitoperar` marcada em ✎ Acessos. `u.paginas` é preenchido por verificarAcessoPagina.
  */
 export const podeOperarMonit = (u) => Boolean(u && (u.admin || u.servico || (Array.isArray(u.paginas) && u.paginas.includes('monitoperar'))));
+/** Info produtos: quem EDITA o fluxo (etapas, textos, esperas, ligar/desligar etapa) e manda e-mail de teste. Ligar/desligar o envio geral continua só do administrador. */
+export const podeEditarInfoProduto = (u) => Boolean(u && (u.admin || u.servico || (Array.isArray(u.paginas) && u.paginas.includes('infoprodutos') && u.paginas.includes('infoprodutoseditar'))));
+
 export const MSG_MONIT_SO_LEITURA = 'Você só pode visualizar o MONIT-SPPL. Para registrar tratativas, editar modelos de e-mail ou enviar e-mails, peça ao administrador o acesso "MONIT-SPPL: registrar tratativas e enviar e-mails".';
 
 /**

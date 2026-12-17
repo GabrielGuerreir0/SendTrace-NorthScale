@@ -16,6 +16,8 @@ import { desenharColunas } from './charts.js';
 import { svgGlifo, ligarArrasto } from './regua.js';
 
 const ehAdmin = () => Boolean(usuarioAtual()?.admin);
+/** Edita o fluxo e manda teste: administrador ou quem tem 'Info produtos: editar o fluxo' (mesma regra de podeEditarInfoProduto na API). */
+const podeEditar = () => { const u = usuarioAtual(); const ac = (u?.acessos ?? []).map((a) => a.pagina); return Boolean(u?.admin || (ac.includes('infoprodutos') && ac.includes('infoprodutoseditar'))); };
 const el = (tag, classe, texto) => {
   const e = document.createElement(tag);
   if (classe) e.className = classe;
@@ -215,7 +217,7 @@ function noEmail(e) {
     s.title = e.produto_slug ? 'Etapa exclusiva deste produto' : 'Etapa padrão: vale para todos os info produtos';
     b.append(s);
   }
-  b.title = ehAdmin() ? 'Clique para ver o e-mail como o cliente recebe — e editá-lo' : 'Clique para ver o e-mail como o cliente recebe';
+  b.title = podeEditar() ? 'Clique para ver o e-mail como o cliente recebe — e editá-lo' : 'Clique para ver o e-mail como o cliente recebe';
   acionavel(b, () => abrirEtapa(e));
   return b;
 }
@@ -251,7 +253,7 @@ function faixa(gatilho, tituloInicio, subInicio, glifoInicio) {
     if (i === 0 && espera > 0 || i > 0) {
       const r = rotuloEspera(espera);
       const rel = no({ tipo: 'espera', glifo: GLIFO_ESPERA, rot: r.l1, sub: r.l2 });
-      rel.title = ehAdmin() ? 'Clique para editar o tempo de espera' : 'Tempo de espera antes deste e-mail';
+      rel.title = podeEditar() ? 'Clique para editar o tempo de espera' : 'Tempo de espera antes deste e-mail';
       acionavel(rel, () => abrirEtapa(e, { focoEspera: true }));
       fita.append(rel, liga(0));
     }
@@ -259,7 +261,7 @@ function faixa(gatilho, tituloInicio, subInicio, glifoInicio) {
     anterior = Number(e.espera_h);
   });
   fita.append(liga(0));
-  if (ehAdmin()) {
+  if (podeEditar()) {
     const mais = no({ tipo: 'email', glifo: 'mais', rot: 'Nova etapa', sub: 'adicionar e-mail' });
     mais.dataset.vazio = 'sim'; mais.title = 'Criar uma etapa nova nesta faixa';
     acionavel(mais, () => abrirEtapa(null, { gatilho, espera_h: etapas.length ? Number(etapas[etapas.length - 1].espera_h) + 24 : (gatilho === 'compra' ? 0 : 1) }));
@@ -296,7 +298,7 @@ function montarFluxo() {
     ? `Só vendas pagas desde ${dataHora(cfg.info_envio_desde)} recebem. Etapas desativadas não enviam.`
     : 'Nenhum cliente recebe e-mail por aqui até você ligar o envio (aba Configuração). Os textos abaixo são rascunho para o CS aprovar.'));
   topo.append(campo, noAr);
-  if (ehAdmin()) { const b = el('div', 'linha-botoes-admin'); b.append(botao('+ Nova etapa', 'btn-fantasma', () => abrirEtapa(null, { gatilho: 'compra', espera_h: 24 }))); topo.append(b); }
+  if (podeEditar()) { const b = el('div', 'linha-botoes-admin'); b.append(botao('+ Nova etapa', 'btn-fantasma', () => abrirEtapa(null, { gatilho: 'compra', espera_h: 24 }))); topo.append(b); }
   topo.append(estado); barra.append(topo);
 
   const canvas = el('div', 'canvas-area'); canvas.id = 'ip-canvas';
@@ -325,7 +327,7 @@ function montarFluxo() {
 
 /* ── editor de etapa, com prévia do e-mail ── */
 function abrirEtapa(e, { gatilho = 'compra', espera_h = 24, focoEspera = false } = {}) {
-  const admin = ehAdmin();
+  const admin = podeEditar();
   const dlg = el('dialog', 'janela');
   dlg.style.cssText = 'width:min(1120px,94vw);max-width:none;max-height:92vh;overflow:auto';
   const caixa = el('div', 'ip-edita');

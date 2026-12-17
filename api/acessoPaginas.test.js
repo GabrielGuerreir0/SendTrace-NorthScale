@@ -33,3 +33,14 @@ test('as rotas do MONIT continuam exigindo a página Rastreio para qualquer leit
   assert.deepEqual(paginasDaRota('/api/rastreio/monit/lista'), ['rastreio']);
   assert.deepEqual(paginasDaRota('/api/rastreio/sppl/ativo/modelos'), ['rastreio']);
 });
+
+test('Info produtos: editar o fluxo exige a página + a permissão; administrador e serviço editam', async () => {
+  const { podeEditarInfoProduto } = await import('./acessoPaginas.js');
+  assert.ok(CHAVES.includes('infoprodutoseditar'));
+  assert.equal(podeEditarInfoProduto({ admin: true }), true);
+  assert.equal(podeEditarInfoProduto({ servico: true }), true);
+  assert.equal(podeEditarInfoProduto({ paginas: ['infoprodutos', 'infoprodutoseditar'] }), true);
+  assert.equal(podeEditarInfoProduto({ paginas: ['infoprodutos'] }), false);
+  assert.equal(podeEditarInfoProduto({ paginas: ['infoprodutoseditar'] }), false);
+  assert.equal(podeEditarInfoProduto(null), false);
+});

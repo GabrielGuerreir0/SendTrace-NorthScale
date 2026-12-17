@@ -1,5 +1,5 @@
 /**
- * Aba "Info produtos" (migrações 155/156) — MindRenew e NewLung. PAINEL (sessão; página 'infoprodutos'); escrever exige administrador.
+ * Aba "Info produtos" (migrações 155/156) — MindRenew e NewLung. PAINEL (sessão; página 'infoprodutos'); editar o fluxo e mandar teste exige administrador OU a permissão 'infoprodutoseditar' (✎ Acessos); ligar/desligar o envio geral é só do administrador.
  *   GET  /api/info-produtos/resumo/   → chaves (Stripe, envio), vendas por produto, envios por status, o que está na fila por etapa
  *   GET  /api/info-produtos/vendas/   → últimas vendas lidas do Stripe (?produto=slug|sem_produto&limite=)
  *   GET  /api/info-produtos/etapas/   → etapas do pós-venda (inclusive desativadas) + variáveis permitidas
@@ -12,6 +12,7 @@
  */
 import { query } from '../../server/db.js';
 import { ErroHttp } from '../comum.js';
+import { podeEditarInfoProduto } from '../acessoPaginas.js';
 import { enviarTeste } from '../infoProduto/envio.js';
 import { GATILHOS, VARIAVEIS, montarEmail, validarEtapa } from '../infoProduto/modelo.js';
 import { atencaoDoPainel, insightsDoPainel } from '../infoProduto/painel.js';
@@ -67,8 +68,9 @@ export default async function rotasInfoProdutos(app) {
     return { etapas: etapas.rows.map((e) => ({ ...e, ...(cont.get(e.id) ?? { enviados: 0, na_fila: 0, ignorados: 0 }) })), gatilhos: GATILHOS, variaveis: VARIAVEIS };
   });
 
-  app.post('/api/info-produtos/etapas/', { ...admin, schema: { tags: tag, summary: 'Info produtos — cria ou edita uma etapa' } }, async (req) => {
+  app.post('/api/info-produtos/etapas/', { ...sessao, schema: { tags: tag, summary: 'Info produtos — cria ou edita uma etapa' } }, async (req) => {
     if (req.usuario?.leitura) throw new ErroHttp(403, 'Esta chave é somente de leitura.');
+    if (!podeEditarInfoProduto(req.usuario)) throw new ErroHttp(403, 'Você não tem permissão para editar o fluxo de Info produtos. Peça ao administrador o acesso "Info produtos: editar o fluxo".');
     const { rows: slugs } = await query('SELECT slug FROM info_produtos');
     const v = validarEtapa(req.body ?? {}, slugs.map((s) => s.slug));
     if (v.erro) throw new ErroHttp(422, v.erro);
@@ -191,8 +193,9 @@ export default async function rotasInfoProdutos(app) {
     return { assunto: m.assunto, html: m.html, de: p.email_remetente };
   });
 
-  app.post('/api/info-produtos/teste/', { ...admin, schema: { tags: tag, summary: 'Info produtos — manda uma etapa de exemplo para um endereço' } }, async (req) => {
+  app.post('/api/info-produtos/teste/', { ...sessao, schema: { tags: tag, summary: 'Info produtos — manda uma etapa de exemplo para um endereço' } }, async (req) => {
     if (req.usuario?.leitura) throw new ErroHttp(403, 'Esta chave é somente de leitura.');
+    if (!podeEditarInfoProduto(req.usuario)) throw new ErroHttp(403, 'Você não tem permissão para editar o fluxo de Info produtos. Peça ao administrador o acesso "Info produtos: editar o fluxo".');
     const b = req.body ?? {};
     const para = String(b.para ?? '').trim().toLowerCase();
     if (!RE_EMAIL.test(para)) throw new ErroHttp(422, 'Digite um e-mail válido para receber o teste.');
