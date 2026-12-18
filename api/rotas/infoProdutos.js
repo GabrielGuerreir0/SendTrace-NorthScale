@@ -18,7 +18,7 @@ import { GATILHOS, VARIAVEIS, montarEmail, validarEtapa } from '../infoProduto/m
 import { atencaoDoPainel, insightsDoPainel } from '../infoProduto/painel.js';
 
 const RE_EMAIL = /^[^@\s,;]{1,120}@[^@\s,;]{1,120}\.[^@\s,;]{2,20}$/;
-const CHAVES = ['info_stripe_ativo', 'info_envio_ativo', 'info_envio_desde', 'info_envio_max_rodada', 'info_stripe_dias_retroativos'];
+const CHAVES = ['info_stripe_ativo', 'info_envio_ativo', 'info_envio_desde', 'info_envio_inicio', 'info_envio_max_rodada', 'info_stripe_dias_retroativos'];
 const lerCfg = async () => Object.fromEntries((await query('SELECT chave, valor FROM config_disparos WHERE chave = ANY($1)', [CHAVES])).rows.map((r) => [r.chave, r.valor]));
 const gravaCfg = (chave, valor) => query('INSERT INTO config_disparos (chave, valor) VALUES ($1, $2) ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor', [chave, valor]);
 
@@ -100,7 +100,18 @@ export default async function rotasInfoProdutos(app) {
     if (b.envio_ativo !== undefined) {
       const liga = bool(b.envio_ativo) === 'true';
       // ao ligar (estava desligado): só entram vendas pagas daqui para a frente; o passado não recebe nada
-      if (liga && antes.info_envio_ativo !== 'true') await gravaCfg('info_envio_desde', new Date().toISOString());
+      if (liga && antes.info_envio_ativo !== 'true') {
+        const agora = new Date().toISOString();
+        if (b.incluir_base_atual === true) {
+          // base atual: entram as vendas pagas já existentes; a espera de cada etapa passa a contar de agora (a etapa 0 sai para todos, o resto no ritmo normal)
+          const { rows: [m] } = await query(`SELECT min(pago_em) AS primeira FROM info_vendas WHERE status = 'pago' AND pago_em IS NOT NULL`);
+          await gravaCfg('info_envio_desde', m?.primeira ? new Date(m.primeira).toISOString() : agora);
+          await gravaCfg('info_envio_inicio', agora);
+        } else {
+          await gravaCfg('info_envio_desde', agora);
+          await gravaCfg('info_envio_inicio', '');
+        }
+      }
       await gravaCfg('info_envio_ativo', liga ? 'true' : 'false');
     }
     req.log.info({ por: req.usuario?.email, b }, 'info produtos: configuração alterada');

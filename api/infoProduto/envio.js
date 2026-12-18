@@ -16,25 +16,27 @@ let rodando = false;
 const token = () => process.env.POSTMARK_SERVER_TOKEN || '';
 
 export async function configEnvio() {
-  const { rows } = await query(`SELECT chave, valor FROM config_disparos WHERE chave IN ('info_envio_ativo', 'info_envio_desde', 'info_envio_max_rodada')`);
+  const { rows } = await query(`SELECT chave, valor FROM config_disparos WHERE chave IN ('info_envio_ativo', 'info_envio_desde', 'info_envio_inicio', 'info_envio_max_rodada')`);
   const c = Object.fromEntries(rows.map((r) => [r.chave, r.valor]));
   const max = Number(c.info_envio_max_rodada);
   const desde = c.info_envio_desde ? new Date(c.info_envio_desde) : null;
-  return { ativo: c.info_envio_ativo === 'true', desde: desde && !Number.isNaN(desde.getTime()) ? desde : null, max: Number.isFinite(max) && max > 0 ? Math.min(max, 200) : 30 };
+  const inicio = c.info_envio_inicio ? new Date(c.info_envio_inicio) : null;
+  return { ativo: c.info_envio_ativo === 'true', desde: desde && !Number.isNaN(desde.getTime()) ? desde : null, inicio: inicio && !Number.isNaN(inicio.getTime()) ? inicio : null, max: Number.isFinite(max) && max > 0 ? Math.min(max, 200) : 30 };
 }
 
-/** 1. Agenda. Devolve quantas linhas novas entraram na fila. */
+/** 1. Agenda. Devolve quantas linhas novas entraram na fila.
+ *  `inicio` (base atual): a espera de cada etapa conta a partir do mais recente entre a compra e o início, então quem comprou antes recebe a etapa 0 agora e o resto no ritmo normal (nada vencido sai de uma vez). */
 export async function agendar(cfg) {
   if (!cfg.desde) return 0;
   const { rowCount } = await query(
     `INSERT INTO info_envios (venda_id, etapa_id, produto_slug, email, enviar_em)
-     SELECT v.id, e.id, v.produto_slug, lower(v.email), v.pago_em + (e.espera_h * interval '1 hour')
+     SELECT v.id, e.id, v.produto_slug, lower(v.email), GREATEST(v.pago_em, COALESCE($2::timestamptz, v.pago_em)) + (e.espera_h * interval '1 hour')
        FROM info_vendas v
        JOIN info_etapas e ON e.ativo AND (e.produto_slug IS NULL OR e.produto_slug = v.produto_slug)
         AND ((e.gatilho = 'compra' AND v.status = 'pago' AND v.tipo IN ('avulsa', 'assinatura'))
           OR (e.gatilho = 'pagamento_recusado' AND v.status = 'falhou'))
       WHERE v.produto_slug IS NOT NULL AND v.email <> '' AND v.pago_em >= $1::timestamptz
-     ON CONFLICT (venda_id, etapa_id) DO NOTHING`, [cfg.desde.toISOString()]);
+     ON CONFLICT (venda_id, etapa_id) DO NOTHING`, [cfg.desde.toISOString(), cfg.inicio ? cfg.inicio.toISOString() : null]);
   return rowCount ?? 0;
 }
 
