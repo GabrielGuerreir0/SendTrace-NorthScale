@@ -77,3 +77,57 @@ export default async function rotasPulsoVendas(app) {
     return { produto, pagina, por_pagina: porPagina, tem_mais: rows.length > porPagina, vendas: rows.slice(0, porPagina) };
   });
 }
+
+/**
+ * E-mails do pós-venda dos info produtos (os que levam o link de acesso do app) para o Pulso — 20/12/2026.
+ *
+ * Um item por e-mail da régua (venda × etapa): situação do envio (agendado, enviado, não enviado e o motivo) e, para o que saiu, o
+ * que o Postmark confirmou (entregue, aberto, clicado, devolvido). Sem texto do e-mail, sem nome, sem telefone. Só leitura, mesma chave das vendas.
+ */
+export async function rotasPulsoEnvios(app) {
+  app.get('/api/pulso/info-envios', {
+    schema: {
+      tags: ['Acesso'],
+      summary: 'E-mails do pós-venda dos info produtos (com entrega confirmada pelo Postmark) para o Pulso',
+      description: 'Auth por `Authorization: Bearer` com a chave exclusiva do Pulso. Informe `produto` (slug de info_produtos). Devolve um item por e-mail da régua, paginado.',
+      querystring: {
+        type: 'object',
+        properties: {
+          produto: { type: 'string', maxLength: 80 },
+          pagina: { type: 'integer', minimum: 1, maximum: 100000, default: 1 },
+          por_pagina: { type: 'integer', minimum: 1, maximum: POR_PAGINA_MAXIMO, default: POR_PAGINA_PADRAO },
+        },
+      },
+      security: [],
+    },
+  }, async (req, resposta) => {
+    resposta.header('Cache-Control', 'no-store');
+    if (!tokenValido(req.headers.authorization)) throw new ErroHttp(401, 'Chave ausente ou inválida.');
+    const produto = String(req.query.produto ?? '').trim().toLowerCase();
+    if (!RE_SLUG.test(produto)) throw new ErroHttp(400, 'Informe o produto (slug), ex.: ?produto=mindrenew.');
+    const { rowCount } = await query('SELECT 1 FROM info_produtos WHERE slug = $1', [produto]);
+    if (!rowCount) throw new ErroHttp(400, 'Produto desconhecido.');
+    const pagina = req.query.pagina ?? 1;
+    const porPagina = req.query.por_pagina ?? POR_PAGINA_PADRAO;
+    console.log(`[pulso-envios] produto=${produto} pagina=${pagina} por_pagina=${porPagina}`);
+
+    const { rows } = await query(
+      `SELECT n.id, lower(trim(n.email)) AS email, t.gatilho, t.ordem, n.status, n.motivo, n.enviar_em, n.enviado_em,
+              ev.entregue_em, ev.aberto_em, ev.clicou_em, ev.devolvido_em, ev.devolvido_tipo
+         FROM info_envios n
+         JOIN info_etapas t ON t.id = n.etapa_id
+         LEFT JOIN LATERAL (
+              SELECT min(COALESCE(p.ocorreu_em, p.recebido_em)) FILTER (WHERE p.tipo = 'Delivery') AS entregue_em,
+                     min(COALESCE(p.ocorreu_em, p.recebido_em)) FILTER (WHERE p.tipo = 'Open')     AS aberto_em,
+                     min(COALESCE(p.ocorreu_em, p.recebido_em)) FILTER (WHERE p.tipo = 'Click')    AS clicou_em,
+                     min(COALESCE(p.ocorreu_em, p.recebido_em)) FILTER (WHERE p.tipo = 'Bounce')   AS devolvido_em,
+                     max(p.subtipo) FILTER (WHERE p.tipo = 'Bounce')                               AS devolvido_tipo
+                FROM postmark_eventos p WHERE n.postmark_message_id IS NOT NULL AND p.message_id = n.postmark_message_id) ev ON true
+        WHERE n.produto_slug = $1 AND n.email <> ''
+        ORDER BY n.id
+        LIMIT $2 OFFSET $3`,
+      [produto, porPagina + 1, (pagina - 1) * porPagina],
+    );
+    return { produto, pagina, por_pagina: porPagina, tem_mais: rows.length > porPagina, envios: rows.slice(0, porPagina) };
+  });
+}

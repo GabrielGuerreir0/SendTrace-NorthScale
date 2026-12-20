@@ -2523,6 +2523,25 @@ const servidor = http.createServer(async (req, res) => {
       }
     }
 
+    // E-mails do pós-venda dos info produtos para o Pulso (mesma chave, só leitura).
+    if (url.pathname === '/api/pulso/info-envios' && req.method === 'GET') {
+      try {
+        const alvo = await fetch(`${enderecoApi}/api/pulso/info-envios${url.search}`, {
+          signal: AbortSignal.timeout(30000),
+          headers: {
+            Accept: 'application/json',
+            Authorization: String(req.headers.authorization ?? ''),
+            'X-Forwarded-For': req.headers['x-forwarded-for'] || req.socket.remoteAddress || '',
+          },
+        });
+        const corpo = await alvo.text();
+        res.writeHead(alvo.status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(corpo);
+      } catch {
+        return json(res, 502, { erro: 'sem conexão com o servidor' });
+      }
+    }
+
     /*
      * Webhook do 17TRACK (SPPL) — o 17TRACK chama aqui quando um rastreio muda. Repassa o corpo BRUTO (a assinatura é conferida
      * na API, sobre os bytes originais) e o cabeçalho `sign`. ANTES da guarda de sessão: o 17TRACK não tem cookie. Só POST.
