@@ -20,6 +20,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { pool, query } from '../server/db.js';
+import { configIA } from './iaConfigLeitura.js';
 import { TIPOS_REVERSAO_INDIRETA, TIPO_ANALISAR } from './reversaoIndireta.js';
 
 export const BASE = 'Reembolsado pela plataforma';
@@ -166,10 +167,14 @@ Responda só em JSON: {"categoria": "...", "confianca": "alta|media|baixa",
 let cliente;
 const clienteAnthropic = () => { if (!process.env.ANTHROPIC_API_KEY) return null; cliente ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }); return cliente; };
 /** Pergunta à IA. Falha (sem chave, erro de rede, JSON ruim) NÃO vira classificação: devolve {falhou:true} e o ticket fica como está para a próxima rodada. */
-export async function perguntarIA(conversa, { modelo = MODELO_PADRAO, api = clienteAnthropic() } = {}) {
+export async function perguntarIA(conversa, { modelo, api = clienteAnthropic(), config } = {}) {
   if (!api) return { falhou: true, motivo: 'Sem chave da IA configurada.' };
+  const padrao = { ativo: true, modelo: MODELO_PADRAO, max_tokens: 4000, temperatura: null, prompt: PROMPT };
+  const cfg = config ?? (arguments[1]?.api ? padrao : await configIA('reembolso_plataforma', padrao));   // 157: modelo, tokens e prompt da página Configurações da IA
+  if (cfg.ativo === false) return { falhou: true, motivo: 'IA desligada em Suporte IA › Configurações da IA.' };
+  modelo ??= cfg.modelo;
   try {
-    const r = await api.messages.create({ model: modelo, max_tokens: 4000, system: PROMPT, messages: [{ role: 'user', content: conversa }] });
+    const r = await api.messages.create({ model: modelo, max_tokens: cfg.max_tokens, ...(cfg.temperatura === null ? {} : { temperature: cfg.temperatura }), system: cfg.prompt, messages: [{ role: 'user', content: conversa }] });
     const bruto = (r.content || []).filter((b) => typeof b.text === 'string').map((b) => b.text).join('');
     if (!bruto.includes('{')) return { falhou: true, motivo: `IA sem resposta em texto (parou por ${r.stop_reason})` };
     const j = JSON.parse(bruto.slice(bruto.indexOf('{'), bruto.lastIndexOf('}') + 1));

@@ -10,6 +10,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { pool, query } from '../server/db.js';
+import { configIA } from './iaConfigLeitura.js';
 
 export const TIPO_ANALISAR = 'Analisar - Possível caso de reversão indireta';
 export const TIPOS_REVERSAO_INDIRETA = ['Reversão indireta - 10D', 'Reversão indireta - 30D', 'Reversão indireta - 60D', 'Reversão indireta concluída - superior a 60D'];
@@ -96,11 +97,16 @@ const clienteAnthropic = () => { if (!process.env.ANTHROPIC_API_KEY) return null
 
 /** Pergunta à IA. Qualquer problema (sem chave, erro, JSON ruim) vira "duvida" — o ticket vai para revisão, nunca é classificado no chute. */
 const MODELO_PADRAO = 'claude-haiku-4-5';
-export async function perguntarIA({ assunto, corpo }, { modelo = MODELO_PADRAO, api = clienteAnthropic() } = {}) {
+/** `config` (modelo, max_tokens, temperatura, prompt, ativo) vem da página Configurações da IA (157). Sem ela: lida do banco; com `api` injetada (testes) vale o padrão do código. */
+export async function perguntarIA({ assunto, corpo }, { modelo, api = clienteAnthropic(), config } = {}) {
   if (!api) return { decisao: 'duvida', motivo: 'Sem chave da IA configurada.', modelo: null, falhou: true };
+  const padrao = { ativo: true, modelo: MODELO_PADRAO, max_tokens: 200, temperatura: 0, prompt: SISTEMA };
+  const cfg = config ?? (arguments[1]?.api ? padrao : await configIA('reversao_indireta', padrao));
+  if (cfg.ativo === false) return { decisao: 'duvida', motivo: 'IA desligada em Suporte IA › Configurações da IA.', modelo: null, falhou: true };
+  modelo ??= cfg.modelo;
   const texto = `Assunto: ${assunto}\n\n${String(corpo).slice(0, 4000)}`;
   try {
-    const r = await api.messages.create({ model: modelo, max_tokens: 200, temperature: 0, system: SISTEMA, messages: [{ role: 'user', content: texto }] });
+    const r = await api.messages.create({ model: modelo, max_tokens: cfg.max_tokens, ...(cfg.temperatura === null ? {} : { temperature: cfg.temperatura }), system: cfg.prompt, messages: [{ role: 'user', content: texto }] });
     const bruto = (r.content || []).map((b) => b.text || '').join('');
     const j = JSON.parse(bruto.slice(bruto.indexOf('{'), bruto.lastIndexOf('}') + 1));
     const decisao = ['espera_resposta', 'nao_espera', 'duvida'].includes(j.decisao) ? j.decisao : 'duvida';

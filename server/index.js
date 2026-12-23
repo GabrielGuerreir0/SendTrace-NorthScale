@@ -1813,6 +1813,25 @@ async function atender(req, res, url, sessao) {
     } catch (err) { return erroFicha(err, 'Não consegui salvar os turnos.'); }
   }
 
+  /* ── Configurações da IA (157): modelo, tokens e prompt por etapas. Só administrador (a API recusa com 403). ── */
+  const rotaIaConfig = /^\/api\/ia-config(?:\/([a-z][a-z0-9_]{2,40})(?:\/(rascunho|publicar|historico|restaurar|testar))?)?$/.exec(url.pathname);
+  if (rotaIaConfig) {
+    const [, chaveIa, parteIa] = rotaIaConfig;
+    const baseIa = chaveIa ? `/api/ia-config/${chaveIa}` : '/api/ia-config';
+    try {
+      if (!chaveIa && req.method === 'GET') return json(res, 200, await obterApi(baseIa));
+      if (chaveIa === 'previa' && !parteIa && req.method === 'POST') return json(res, 200, await criarApi(baseIa, await lerJson(req, 2 * 1024 * 1024)));
+      if (chaveIa && !parteIa && req.method === 'GET') return json(res, 200, await obterApi(baseIa));
+      if (parteIa === 'rascunho' && req.method === 'PUT') return json(res, 200, await substituirApi(`${baseIa}/rascunho`, await lerJson(req, 2 * 1024 * 1024)));
+      if (parteIa === 'rascunho' && req.method === 'DELETE') { await apagarApi(`${baseIa}/rascunho`); return json(res, 200, { ok: true }); }
+      if (parteIa === 'historico' && req.method === 'GET') return json(res, 200, await obterApi(`${baseIa}/historico`));
+      if (['publicar', 'restaurar', 'testar'].includes(parteIa) && req.method === 'POST') return json(res, 200, await criarApi(`${baseIa}/${parteIa}`, await lerJson(req, 64 * 1024)));
+    } catch (err) {
+      if (err instanceof ErroApi) return json(res, err.status || 400, { erro: detalharErroApi(err, 'Não consegui concluir a ação na configuração da IA.') });
+      throw err;
+    }
+  }
+
   /* ── colunas do kanban de suporte escalado: criar/renomear/apagar ──
      Só apaga se a coluna estiver vazia — a API já recusa com 409 e uma
      mensagem legível (quantos casos tem, ou "é a coluna Pendente"); aqui só

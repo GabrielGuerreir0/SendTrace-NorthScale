@@ -19,6 +19,7 @@ import './emailChat.js';
 import './emailGaleria.js';
 import './emailSuporteEscalado.js';
 import './suporteHumano.js';
+import './iaConfig.js';
 import './relatorioMetricas.js';
 import './biblioteca.js';
 import './visaoGeral.js';

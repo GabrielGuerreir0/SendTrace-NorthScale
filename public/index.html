@@ -698,7 +698,13 @@
     <p class="vg-heroi-eyebrow">SendTrace <span aria-hidden="true">/</span> <b>Suporte IA</b></p>
     <h2 class="vg-heroi-titulo">A IA de suporte <em>em números.</em></h2>
     <p class="vg-heroi-sub">O que a IA resolveu, escalou e não soube responder — com as mudanças das últimas 24 h em destaque.</p>
+    <div class="subabas" role="tablist" aria-label="Visão do Suporte IA">
+      <button class="subaba-btn" id="sup-subaba-btn-painel" type="button" role="tab" aria-selected="true">Painel</button>
+      <button class="subaba-btn" id="sup-subaba-btn-config" type="button" role="tab" aria-selected="false" hidden>Configurações da IA</button>
+    </div>
   </header>
+
+  <div id="sup-subaba-painel">
 
   <!-- ── o primeiro card: os insights ── -->
   <section class="cartao">
@@ -818,6 +824,10 @@
   </section>
 
   <p class="sup-rodape" id="sup-rodape"></p>
+  </div>
+
+  <!-- ── Configurações da IA (157): só administrador; montada por iaConfig.js ── -->
+  <div id="sup-subaba-config" class="ia-config" hidden></div>
 </main>
 
 <!-- ═══════════════════════  aba RÉGUA DE PÓS-VENDA  ═══════════════════════ -->

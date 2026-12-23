@@ -17,6 +17,7 @@ import { query } from '../../server/db.js';
 import { pool } from '../../server/db.js';
 import { ErroHttp } from '../comum.js';
 import { LIMITE_LINHAS, guardar, mimeDe, montar, nomeSeguro, obter } from '../chatArquivos.js';
+import { configIA } from '../iaConfigLeitura.js';
 
 /* ══════════════════════════════  cliente Claude  ═══════════════════════════ */
 
@@ -618,10 +619,17 @@ export default async function rotasEmailIA(app) {
     }
 
     try {
+      // 157: modelo, limite de tokens e instruções vêm da página Suporte IA › Configurações da IA (o texto do código é a reserva).
+      const cfg = await configIA('rascunho_resposta', { ativo: true, modelo: 'claude-haiku-4-5', max_tokens: 1024, temperatura: null, prompt: SISTEMA_RESPOSTA });
+      if (cfg.ativo === false) {
+        resposta.code(200);
+        return { erro: 'A geração de rascunho está desligada em Suporte IA › Configurações da IA.' };
+      }
       const msg = await cliente.messages.create({
-        model: 'claude-haiku-4-5',
-        max_tokens: 1024,
-        system: SISTEMA_RESPOSTA,
+        model: cfg.modelo,
+        max_tokens: cfg.max_tokens,
+        ...(cfg.temperatura === null ? {} : { temperature: cfg.temperatura }),
+        system: cfg.prompt,
         messages: [{ role: 'user', content: montarPromptResposta(email) }],
       });
       const texto = extrairTexto(msg.content);
