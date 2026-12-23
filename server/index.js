@@ -1832,6 +1832,16 @@ async function atender(req, res, url, sessao) {
     }
   }
 
+  /* ── Suporte IA › IA em conversa: só leitura; a API valida os parâmetros e confere o acesso à página. ── */
+  if ((url.pathname === '/api/ia-conversas' || url.pathname === '/api/ia-conversas/conversa') && req.method === 'GET') {
+    try {
+      return json(res, 200, await obterApi(url.pathname + url.search));
+    } catch (err) {
+      if (err instanceof ErroApi) return json(res, err.status || 400, { erro: detalharErroApi(err, 'Não consegui carregar as conversas da IA.') });
+      throw err;
+    }
+  }
+
   /* ── colunas do kanban de suporte escalado: criar/renomear/apagar ──
      Só apaga se a coluna estiver vazia — a API já recusa com 409 e uma
      mensagem legível (quantos casos tem, ou "é a coluna Pendente"); aqui só

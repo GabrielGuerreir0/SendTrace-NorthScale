@@ -700,6 +700,7 @@
     <p class="vg-heroi-sub">O que a IA resolveu, escalou e não soube responder — com as mudanças das últimas 24 h em destaque.</p>
     <div class="subabas" role="tablist" aria-label="Visão do Suporte IA">
       <button class="subaba-btn" id="sup-subaba-btn-painel" type="button" role="tab" aria-selected="true">Painel</button>
+      <button class="subaba-btn" id="sup-subaba-btn-conversas" type="button" role="tab" aria-selected="false">IA em conversa</button>
       <button class="subaba-btn" id="sup-subaba-btn-config" type="button" role="tab" aria-selected="false" hidden>Configurações da IA</button>
     </div>
   </header>
@@ -825,6 +826,9 @@
 
   <p class="sup-rodape" id="sup-rodape"></p>
   </div>
+
+  <!-- ── IA em conversa: as conversas que a IA ainda não escalou; montada por iaConversas.js ── -->
+  <div id="sup-subaba-conversas" class="ia-conv" hidden></div>
 
   <!-- ── Configurações da IA (157): só administrador; montada por iaConfig.js ── -->
   <div id="sup-subaba-config" class="ia-config" hidden></div>

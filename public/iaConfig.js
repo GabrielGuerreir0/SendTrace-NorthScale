@@ -307,11 +307,13 @@ async function iniciarConfig() {
   }
 }
 function mostrar(qual) {
-  const cfg = qual === 'config';
-  $('sup-subaba-painel').hidden = cfg; $('sup-subaba-config').hidden = !cfg;
-  $('sup-subaba-btn-painel').setAttribute('aria-selected', String(!cfg)); $('sup-subaba-btn-config').setAttribute('aria-selected', String(cfg));
+  for (const [nome, painel] of [['painel', 'sup-subaba-painel'], ['conversas', 'sup-subaba-conversas'], ['config', 'sup-subaba-config']]) {
+    $(painel).hidden = qual !== nome;
+    $(`sup-subaba-btn-${nome}`).setAttribute('aria-selected', String(qual === nome));
+  }
   try { sessionStorage.setItem('supSubaba', qual); } catch { /* sem armazenamento: tudo bem */ }
-  if (cfg) iniciarConfig();
+  if (qual === 'config') iniciarConfig();
+  if (qual === 'conversas') window.dispatchEvent(new CustomEvent('ia-conversas-abrir'));
 }
 function liberarAdmin() {
   const adm = Boolean(usuarioAtual()?.admin);
@@ -321,6 +323,7 @@ function liberarAdmin() {
 }
 $('sup-subaba-btn-painel')?.addEventListener('click', () => mostrar('painel'));
 $('sup-subaba-btn-config')?.addEventListener('click', () => mostrar('config'));
+$('sup-subaba-btn-conversas')?.addEventListener('click', () => mostrar('conversas'));
 $('aba-btn-suporte')?.addEventListener('click', liberarAdmin);
 liberarAdmin();
 setTimeout(liberarAdmin, 1500);   // o perfil do usuário chega depois do carregamento do módulo
