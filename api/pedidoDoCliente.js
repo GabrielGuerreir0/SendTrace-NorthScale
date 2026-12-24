@@ -46,12 +46,12 @@ export async function plataformasPorEmail(emails) {
  * Info produtos (MindRenew, NewLung — migração 155) que cada e-mail comprou ou tentou comprar, em lote (índice lower(email) de info_vendas).
  * Devolve Map(email em minúsculas → [{ slug, nome }]); quem nunca passou por um info produto fica de fora. Erro de banco (ex.: tabela ainda não criada) vira Map vazio.
  */
-export async function infoProdutosPorEmail(emails) {
+export async function infoProdutosPorEmail(emails, { db = { query } } = {}) {
   const lista = [...new Set((emails ?? []).filter(Boolean).map((e) => String(e).toLowerCase()))];
   if (!lista.length) return new Map();
   // 24/12: além de slug e nome, leva o que o agente precisa para orientar o login (link do app, situação do acesso). Regra do acesso = a do app
   // (api/rotas/acessoCompradores.js): venda aprovada; assinatura/renovação vale 31 dias da cobrança; reembolso total, disputa e recusa ficam fora.
-  const { rows } = await query(
+  const { rows } = await db.query(
     `SELECT lower(v.email) AS email, p.slug, p.nome, p.acesso_url,
             bool_or(v.status IN ('pago', 'reembolso_parcial') AND (v.tipo = 'avulsa' OR v.pago_em > now() - interval '31 days')) AS acesso_ativo,
             (array_agg(v.status ORDER BY v.pago_em DESC))[1] AS ultimo_status,

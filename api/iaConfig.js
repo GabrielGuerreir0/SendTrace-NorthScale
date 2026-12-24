@@ -41,8 +41,11 @@ export function montarPrompt(etapas) {
 /** Estimativa grosseira (português/inglês misturados ≈ 3,6 caracteres por token). Serve de ordem de grandeza, não de cobrança. */
 export const aproxTokens = (texto) => Math.ceil(String(texto ?? '').length / 3.6);
 
-const LIMITES_EXTRAS = { espera_boas_vindas_min: [0, 2880], cadencia_min: [0, 1440], lote: [1, 200] };
-const ROTULOS_EXTRAS = { espera_boas_vindas_min: 'Espera depois da boas-vindas (min)', cadencia_min: 'Intervalo entre respostas ao mesmo cliente (min)', lote: 'E-mails por rodada' };
+const LIMITES_EXTRAS = { espera_boas_vindas_min: [0, 2880], cadencia_min: [0, 1440], lote: [1, 200], enviar_de_verdade: [0, 1], janela_horas: [1, 168] };
+const ROTULOS_EXTRAS = {
+  espera_boas_vindas_min: 'Espera depois da boas-vindas (min)', cadencia_min: 'Intervalo entre respostas ao mesmo cliente (min)', lote: 'E-mails por rodada',
+  enviar_de_verdade: 'Enviar de verdade? (0 = só simula e guarda o que enviaria, 1 = envia ao cliente)', janela_horas: 'Só e-mails dos últimos (horas)',
+};
 export { ROTULOS_EXTRAS, LIMITES_EXTRAS };
 
 /** Valida e normaliza o corpo de um rascunho. Devolve { valor } ou lança ErroHttp 400 com TODAS as falhas juntas. */

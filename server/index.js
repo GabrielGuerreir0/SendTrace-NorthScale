@@ -1832,6 +1832,24 @@ async function atender(req, res, url, sessao) {
     }
   }
 
+  /* ── IA de acesso dos info produtos (158): decisões e simulação. Só administrador (a API recusa com 403). ── */
+  if (url.pathname === '/api/info-acesso/execucoes' && req.method === 'GET') {
+    try {
+      return json(res, 200, await obterApi(url.pathname + url.search));
+    } catch (err) {
+      if (err instanceof ErroApi) return json(res, err.status || 400, { erro: detalharErroApi(err, 'Não consegui carregar as decisões da IA de acesso.') });
+      throw err;
+    }
+  }
+  if (url.pathname === '/api/info-acesso/simular' && req.method === 'POST') {
+    try {
+      return json(res, 200, await criarApi(url.pathname, await lerJson(req, 64 * 1024)));
+    } catch (err) {
+      if (err instanceof ErroApi) return json(res, err.status || 400, { erro: detalharErroApi(err, 'Não consegui simular a IA de acesso.') });
+      throw err;
+    }
+  }
+
   /* ── Suporte IA › IA em conversa: só leitura; a API valida os parâmetros e confere o acesso à página. ── */
   if ((url.pathname === '/api/ia-conversas' || url.pathname === '/api/ia-conversas/conversa') && req.method === 'GET') {
     try {

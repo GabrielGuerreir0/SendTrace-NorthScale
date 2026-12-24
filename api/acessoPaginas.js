@@ -49,6 +49,7 @@ const MAPA = [
   ['/api/visao-geral', ['visaogeral', 'regua']],   // a lista de pedidos da Régua também sai daqui
   ['/api/dash', ['visaogeral']],
   ['/api/ia-conversas', ['suporte']],   // Suporte IA › IA em conversa (só leitura)
+  ['/api/info-acesso', ['suporte']],   // 158: decisões e simulação da IA de acesso dos info produtos; a rota ainda exige administrador
   ['/api/ia-config', ['suporte']],   // Suporte IA › Configurações da IA (157); a rota ainda exige administrador
   ['/api/suporte-escalado/insights', ['suporteescalado', 'suportehumano', 'visaogeral']],
   ['/api/suporte-escalado', ['suporteescalado', 'suportehumano']],   // Suporte Humano usa a mesma API (fila, painel, ficha do caso); o papel de gestor continua o do Suporte Escalado

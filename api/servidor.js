@@ -47,6 +47,8 @@ import { iniciarFilaDeRespostas } from './respostasFila.js';
 import rotasRespostasAgente from './rotas/respostasAgente.js';
 import rotasIaConfig from './rotas/iaConfig.js';
 import rotasIaConversas from './rotas/iaConversas.js';
+import rotasInfoAcesso from './rotas/infoAcesso.js';
+import { rodadaPeriodica as rodadaInfoAcesso } from './infoAcesso.js';
 import { verificarAcessoPagina } from './acessoPaginas.js';
 import rotasGaleriaExportar from './rotas/galeriaExportar.js';
 import rotasRelatorio from './rotas/relatorio.js';
@@ -438,6 +440,7 @@ await app.register(rotasBiblioteca);
 await app.register(rotasRespostasAgente);
 await app.register(rotasIaConfig);
 await app.register(rotasIaConversas);
+await app.register(rotasInfoAcesso);
 await app.register(rotasGaleriaExportar);
 await app.register(rotasRelatorio);
 await app.register(rotasPixel);
@@ -589,6 +592,12 @@ const intervaloReembolsoPlataforma = setInterval(async () => {
   try { await rodadaReembolsoPlataforma((m) => app.log.info(m)); } catch (err) { app.log.error(err, 'falha na classificação de reembolso pela plataforma'); }
 }, 30 * 60 * 1000);
 
+/* IA de acesso dos info produtos (migração 158): a cada 5 min avalia e-mails novos de cliente de info produto. Nasce DESLIGADA (Suporte IA › Configurações da IA) e, ligada, só
+   SIMULA até "Enviar de verdade" valer 1. Desligada, a rodada nem consulta e-mails. */
+const rodarInfoAcesso = () => rodadaInfoAcesso((m) => app.log.info(m)).catch((err) => app.log.error(err, 'falha na IA de acesso dos info produtos'));
+setTimeout(rodarInfoAcesso, 180_000);
+const intervaloInfoAcesso = setInterval(rodarInfoAcesso, 5 * 60 * 1000);
+
 /* Pesquisa de estorno (migração 130): convite 12 h depois do estorno + lembrete em 4 dias, a cada 10 min. Nasce DESLIGADA (`pesquisa_estorno_ativo = 'false'`). */
 const rodarPesquisaEstorno = () => rodadaPesquisaEstorno((m) => app.log.info(m)).catch((err) => app.log.error(err, 'falha no envio da pesquisa de estorno'));
 setTimeout(rodarPesquisaEstorno, 150_000);
@@ -633,6 +642,7 @@ for (const sinal of ['SIGINT', 'SIGTERM']) {
     clearInterval(intervaloRisco);
     clearInterval(intervaloReversaoIndireta);
     clearInterval(intervaloReembolsoPlataforma);
+    clearInterval(intervaloInfoAcesso);
     clearInterval(intervaloPesquisaEstorno);
     clearInterval(intervaloInfoStripe);
     clearInterval(intervaloInfoEnvio);
