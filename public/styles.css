@@ -2164,6 +2164,17 @@ body[data-menu="fechado"] .menu-separador .menu-rotulo { display: none; }
 .esc-ajuda-texto, .esc-ajuda-resposta { margin: 4px 0 0; white-space: pre-wrap; }
 .esc-ajuda-resposta { font-weight: 600; }
 .esc-card-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+/* 24/12: ficha — acesso ao app do info produto (link e e-mail da compra para o agente copiar) */
+.esc-info-acesso { display: flex; flex-direction: column; gap: 10px; }
+.esc-info-acesso-item { padding: 10px 12px; border: 1px solid var(--borda); border-radius: 9px; background: var(--superficie); display: flex; flex-direction: column; gap: 6px; }
+.esc-info-acesso-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.esc-info-acesso-selo { font-size: 0.7rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--borda); }
+.esc-info-acesso-selo--ativo { background: color-mix(in srgb, #16a34a 16%, var(--superficie)); border-color: #16a34a; color: var(--tinta); }
+.esc-info-acesso-selo--bloqueado { background: color-mix(in srgb, #dc2626 16%, var(--superficie)); border-color: #dc2626; color: var(--tinta); }
+.esc-info-acesso-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.85rem; }
+.esc-info-acesso-rotulo { color: var(--tinta-2); min-width: 7.5em; }
+.esc-info-acesso-valor { font-weight: 600; overflow-wrap: anywhere; user-select: all; }
+.esc-info-acesso-dica { margin: 0; font-size: 0.8rem; color: var(--tinta-2); }
 .esc-tag, .esc-nivel { font-size: 0.7rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--borda); background: var(--superficie); color: var(--tinta-2); }
 .esc-tag--chargeback { background: color-mix(in srgb, #dc2626 16%, var(--superficie)); border-color: #dc2626; color: var(--tinta); }
 .esc-tag--reembolso { background: color-mix(in srgb, var(--st-travado) 18%, var(--superficie)); border-color: var(--st-travado); color: var(--tinta); }

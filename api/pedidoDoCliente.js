@@ -49,15 +49,38 @@ export async function plataformasPorEmail(emails) {
 export async function infoProdutosPorEmail(emails) {
   const lista = [...new Set((emails ?? []).filter(Boolean).map((e) => String(e).toLowerCase()))];
   if (!lista.length) return new Map();
+  // 24/12: além de slug e nome, leva o que o agente precisa para orientar o login (link do app, situação do acesso). Regra do acesso = a do app
+  // (api/rotas/acessoCompradores.js): venda aprovada; assinatura/renovação vale 31 dias da cobrança; reembolso total, disputa e recusa ficam fora.
   const { rows } = await query(
-    `SELECT lower(v.email) AS email, p.slug, p.nome
+    `SELECT lower(v.email) AS email, p.slug, p.nome, p.acesso_url,
+            bool_or(v.status IN ('pago', 'reembolso_parcial') AND (v.tipo = 'avulsa' OR v.pago_em > now() - interval '31 days')) AS acesso_ativo,
+            (array_agg(v.status ORDER BY v.pago_em DESC))[1] AS ultimo_status,
+            (array_agg(v.tipo ORDER BY v.pago_em DESC))[1] AS ultimo_tipo,
+            ((array_agg(v.assinatura_cancelada_em ORDER BY v.pago_em DESC))[1] IS NOT NULL) AS cancelada
        FROM info_vendas v JOIN info_produtos p ON p.slug = v.produto_slug
       WHERE lower(v.email) = ANY($1)
-      GROUP BY lower(v.email), p.slug, p.nome
+      GROUP BY lower(v.email), p.slug, p.nome, p.acesso_url
       ORDER BY p.nome`,
     [lista],
   ).catch(() => ({ rows: [] }));
   const mapa = new Map();
-  for (const r of rows) { if (!mapa.has(r.email)) mapa.set(r.email, []); mapa.get(r.email).push({ slug: r.slug, nome: r.nome }); }
+  for (const r of rows) {
+    if (!mapa.has(r.email)) mapa.set(r.email, []);
+    mapa.get(r.email).push({
+      slug: r.slug, nome: r.nome, acesso_url: r.acesso_url, email_compra: r.email,
+      ...situacaoDoAcessoInfo(r),
+    });
+  }
   return mapa;
+}
+
+/** Situação do acesso de um info produto a partir da última cobrança: { acesso: 'ativo'|'sem_acesso', motivo, cancelada }. */
+export function situacaoDoAcessoInfo({ acesso_ativo: ativo, ultimo_status: status, ultimo_tipo: tipo, cancelada }) {
+  if (ativo) return { acesso: 'ativo', motivo: null, cancelada: !!cancelada };
+  const motivo = status === 'reembolsado' ? 'reembolsado'
+    : status === 'disputa' ? 'disputa'
+      : status === 'falhou' ? 'recusado'
+        : (status === 'pago' || status === 'reembolso_parcial') && tipo !== 'avulsa' ? 'vencido'
+          : 'sem_compra_aprovada';
+  return { acesso: 'sem_acesso', motivo, cancelada: !!cancelada };
 }

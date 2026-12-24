@@ -690,7 +690,7 @@ export function abrirDetalheEscalado(item) {
       { rotulo: 'Iniciado em', valor: item.iniciado_em ? dataHora(item.iniciado_em) : '—' },
       { rotulo: 'Finalizado em', valor: item.finalizado_em ? dataHora(item.finalizado_em) : '—' },
       { rotulo: 'Tag do motivo do contato', valor: ROTULO_TAG[item.tag_motivo] || '—' },
-      item.info_produto?.length && { rotulo: 'Info produto', valor: item.info_produto.map((p) => p.nome).join(' + ') },
+      item.info_produto?.length && { rotulo: 'Info produto — acesso ao app', largo: true, valor: blocoAcessoInfoProduto(item.info_produto) },
       { rotulo: 'Prioridade', valor: ROTULO_NIVEL[item.prioridade_nivel] || '—' },
       { rotulo: 'Tier do pedido', valor: etiquetaTier(item) ? (() => { const w = document.createElement('span'); w.append(etiquetaTier(item)); w.append(document.createTextNode(` US$ ${Number(item.valor_pedido_usd).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)); return w; })() : '—' },
       { rotulo: 'Alerta', valor: alertaEl },
@@ -707,6 +707,59 @@ export function abrirDetalheEscalado(item) {
   carregarContexto(item, contextoContainer);
   carregarFichaAgente(item, propriedadesContainer, logisticaContainer, ajudaContainer, alertaEl, ticketEl, false, comissaoContainer);
   carregarNotas(item.id, notasContainer);
+}
+
+/* 24/12: cliente de info produto — o agente copia o link do app e o e-mail da compra e orienta o login. Os apps (MindRenew, NewLung) entram SÓ com o
+   e-mail da compra: sem senha e sem código (conferido no código em produção em 24/12). */
+const MOTIVO_SEM_ACESSO_INFO = {
+  reembolsado: 'compra reembolsada',
+  disputa: 'compra em disputa (chargeback)',
+  recusado: 'pagamento recusado',
+  vencido: 'assinatura sem renovação nos últimos 31 dias',
+  sem_compra_aprovada: 'sem compra aprovada',
+};
+export function blocoAcessoInfoProduto(produtos) {
+  const raiz = document.createElement('div');
+  raiz.className = 'esc-info-acesso';
+  for (const p of produtos) {
+    const cx = document.createElement('div');
+    cx.className = 'esc-info-acesso-item';
+    const cab = document.createElement('div');
+    cab.className = 'esc-info-acesso-cab';
+    const nome = document.createElement('strong');
+    nome.textContent = p.nome;
+    const selo = document.createElement('span');
+    const semAcesso = p.acesso === 'sem_acesso';
+    selo.className = `esc-info-acesso-selo esc-info-acesso-selo--${semAcesso ? 'bloqueado' : 'ativo'}`;
+    selo.textContent = semAcesso ? 'Sem acesso' : (p.cancelada ? 'Acesso ativo · assinatura cancelada' : 'Acesso ativo');
+    cab.append(nome, selo);
+    cx.append(cab);
+
+    const linha = (rotulo, valor, copiar, href) => {
+      const l = document.createElement('div');
+      l.className = 'esc-info-acesso-linha';
+      const r = document.createElement('span');
+      r.className = 'esc-info-acesso-rotulo';
+      r.textContent = rotulo;
+      let v;
+      if (href) { v = document.createElement('a'); v.href = href; v.target = '_blank'; v.rel = 'noopener noreferrer'; } else v = document.createElement('span');
+      v.className = 'esc-info-acesso-valor';
+      v.textContent = valor;
+      l.append(r, v, botaoCopiar(valor, { titulo: `Copiar ${rotulo.toLowerCase()}` }));
+      return l;
+    };
+    if (p.acesso_url) cx.append(linha('Link do app', p.acesso_url, true, /^https:\/\//i.test(p.acesso_url) ? p.acesso_url : null));
+    if (p.email_compra) cx.append(linha('E-mail da compra', p.email_compra, true, null));
+
+    const dica = document.createElement('p');
+    dica.className = 'esc-info-acesso-dica';
+    dica.textContent = semAcesso
+      ? `O acesso está bloqueado (${MOTIVO_SEM_ACESSO_INFO[p.motivo] ?? 'sem compra aprovada'}). Não oriente o login; veja a situação da compra antes de responder.`
+      : 'Como orientar: abrir o link, digitar o e-mail da compra e entrar. O app não pede senha nem código. Se não entrar, o cliente provavelmente digitou outro e-mail, ou a compra tem menos de 15 minutos.';
+    cx.append(dica);
+    raiz.append(cx);
+  }
+  return raiz;
 }
 
 /* ═══════════════════  Atendimento: conversa em abas + responder pelo SendTrace  ═══════════════════
