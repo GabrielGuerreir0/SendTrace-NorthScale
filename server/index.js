@@ -1833,6 +1833,18 @@ async function atender(req, res, url, sessao) {
   }
 
   /* ── IA de acesso dos info produtos (158): decisões e simulação. Só administrador (a API recusa com 403). ── */
+  /* 159: resposta sugerida pela IA no card (só sugere; nunca envia). Leitura e avaliação abertas a quem vê o caso. */
+  if (url.pathname === '/api/suporte-escalado/sugestao-ia/prontidao' && req.method === 'GET') {
+    try { return json(res, 200, await obterApi(url.pathname + url.search)); } catch (err) { return erroFicha(err, 'Não consegui carregar o painel da IA.'); }
+  }
+  const rotaSugestaoIa = /^\/api\/suporte-escalado\/(\d+)\/sugestao-ia$/.exec(url.pathname);
+  if (rotaSugestaoIa && req.method === 'GET') {
+    try { return json(res, 200, await obterApi(`/api/suporte-escalado/${rotaSugestaoIa[1]}/sugestao-ia`)); } catch (err) { return erroFicha(err, 'Não consegui carregar a resposta sugerida.'); }
+  }
+  const rotaAvaliarSugestao = /^\/api\/suporte-escalado\/sugestao-ia\/(\d+)\/avaliar$/.exec(url.pathname);
+  if (rotaAvaliarSugestao && req.method === 'POST') {
+    try { return json(res, 200, await criarApi(`/api/suporte-escalado/sugestao-ia/${rotaAvaliarSugestao[1]}/avaliar`, await lerJson(req, 16 * 1024))); } catch (err) { return erroFicha(err, 'Não consegui salvar a avaliação.'); }
+  }
   if (url.pathname === '/api/info-acesso/execucoes' && req.method === 'GET') {
     try {
       return json(res, 200, await obterApi(url.pathname + url.search));

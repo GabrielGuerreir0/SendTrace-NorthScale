@@ -17,6 +17,7 @@ import { abrirNaTabela } from './emailTickets.js';
 import { htmlColadoParaMd } from './formatoTexto.js';
 import { abrirModalEmails, itensDaConversa, carregarConversaDoCliente, balaoConversa } from './emailDetalhes.js';
 import { carregarFormularios } from './formulariosEscalado.js';
+import { blocoSugestaoIA } from './iaSugestao.js';
 
 /* ═══════════════════════════════  estado  ═══════════════════════════════ */
 
@@ -645,6 +646,8 @@ export function abrirDetalheEscalado(item) {
   atendimentoContainer.append(montarAtendimento(item, botaoConversa));
   const ticketEl = document.createElement('span');
   ticketEl.textContent = `#${item.id}`;
+  // 159: resposta sugerida pela IA (modo sombra: a IA só sugere, o agente responde)
+  const sugestaoIAContainer = blocoSugestaoIA(item.id, (texto) => item._usarComoBase?.(texto));
 
   // Bloco "Resumo da IA" (item 28): a mensagem da cliente e o motivo do escalonamento, recolhidos de início (item 19).
   const resumoIA = document.createElement('div');
@@ -697,6 +700,7 @@ export function abrirDetalheEscalado(item) {
       { rotulo: 'Última movimentação', largo: true, valor: item.movido_em ? `${item.movido_de ? 'de ' + item.movido_de + ' ' : ''}por ${item.movido_por || 'Sistema (automação)'} em ${dataHora(item.movido_em)}` : '—' },
       { rotulo: 'Dados do pedido', valor: contextoContainer, bloco: true, metade: true },
       { rotulo: 'Propriedades', valor: propriedadesBloco, bloco: true, metade: true },
+      { rotulo: 'Resposta sugerida pela IA', valor: sugestaoIAContainer, bloco: true },
       { rotulo: 'Atendimento', valor: atendimentoContainer, bloco: true },
       { rotulo: 'Logística', valor: logisticaContainer, bloco: true, metade: true },
       { rotulo: 'Ajuda — escalar para alguém da equipe', valor: ajudaContainer, bloco: true, metade: true },
@@ -799,6 +803,11 @@ function montarAtendimento(item, botaoTelaCheia) {
   caixa.rows = 4; caixa.maxLength = 8000; caixa.placeholder = 'Escreva a resposta ao cliente… (sai como support@, na mesma conversa do e-mail dele)';
   const contador = document.createElement('span'); contador.className = 'esc-atend-contador'; contador.textContent = '0/8000';
   caixa.addEventListener('input', () => { contador.textContent = `${caixa.value.length}/8000`; });
+  // 159: "Usar como base" da resposta sugerida pela IA — só preenche a caixa (confirma antes de trocar um texto já digitado); nada é enviado.
+  item._usarComoBase = (texto) => {
+    if (caixa.value.trim() && !window.confirm('A caixa de resposta já tem um texto. Substituir pela resposta sugerida pela IA?')) return;
+    caixa.value = String(texto ?? '').slice(0, 8000); contador.textContent = `${caixa.value.length}/8000`; caixa.focus();
+  };
   // Ctrl/⌘ + Enter envia (agente escreve muito; evita sair do teclado).
   caixa.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); compor.requestSubmit(); } });
   const para = document.createElement('select'); para.hidden = true;

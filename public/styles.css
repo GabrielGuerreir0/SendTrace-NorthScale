@@ -3594,3 +3594,23 @@ body[data-menu="fechado"] .menu-nav .menu-separador { margin: 10px 8px 6px; padd
   .ia-conv-lista { max-height: 40vh; }
   .ia-conv-ferramentas input { width: 100%; }
 }
+
+/* 159: resposta sugerida pela IA no card do Suporte Humano */
+.esc-ia-sug { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie); }
+.esc-ia-sug-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.esc-ia-sug-codigo { font-size: 0.7rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--borda); color: var(--tinta-2); }
+.esc-ia-sug-selo { font-size: 0.7rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--borda); }
+.esc-ia-sug-selo--sozinha { background: color-mix(in srgb, #16a34a 16%, var(--superficie)); border-color: #16a34a; color: var(--tinta); }
+.esc-ia-sug-selo--humano { background: color-mix(in srgb, #d97706 16%, var(--superficie)); border-color: #d97706; color: var(--tinta); }
+.esc-ia-sug-motivo { margin: 0; font-size: 0.82rem; color: var(--tinta-2); }
+.esc-ia-sug-assunto { font-size: 0.82rem; color: var(--tinta-2); }
+.esc-ia-sug-texto { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; line-height: 1.5; padding: 10px 12px; border-radius: 8px; border: 1px dashed var(--borda); max-height: 22em; overflow: auto; }
+.esc-ia-sug-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.esc-ia-sug-aval { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--borda); }
+.esc-ia-sug-aval-rotulo { font-size: 0.8rem; font-weight: 600; color: var(--tinta-2); }
+.esc-ia-sug-aval-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.esc-ia-sug-nota--ativa { border-color: var(--destaque, #4260e6); background: color-mix(in srgb, var(--destaque, #4260e6) 16%, var(--superficie)); font-weight: 700; }
+.esc-ia-sug-comentario { width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--borda); background: var(--fundo, var(--superficie)); color: var(--tinta); font: inherit; font-size: 0.85rem; }
+.esc-ia-sug-status { font-size: 0.78rem; color: var(--tinta-2); min-height: 1em; }
+.esc-ia-sug-meta { margin: 0; font-size: 0.75rem; color: var(--tinta-2); }
+.esc-ia-sug-aviso { margin: 0; font-size: 0.75rem; color: var(--tinta-2); font-style: italic; }
