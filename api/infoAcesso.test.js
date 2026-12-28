@@ -61,3 +61,32 @@ test('classificar: lê o JSON, normaliza campos e nunca derruba', async () => {
   assert.equal((await classificar({ corpo: 'b' }, { api: { messages: { create: async () => { throw new Error('rede'); } } }, config: cfg })).falhou, true);
   assert.equal((await classificar({ corpo: 'b' }, { api: null, config: cfg })).falhou, true);
 });
+
+test('sugestaoDe (card): pedido de acesso com compra ativa sugere o link do app certo', async () => {
+  const { sugestaoDe } = await import('./infoAcesso.js');
+  const s = sugestaoDe({ classe: { sem_acesso: true, confianca: 'alta', idioma: 'en' }, produtosAtivos: [lung], nome: 'ana', email: 'ana@x.com', textoModelo: TEXTO_PADRAO });
+  assert.equal(s.destino, 'ia');
+  assert.equal(s.codigo, 'Acesso ao app');
+  assert.match(s.texto, /access\.appnewlung\.com/);
+  assert.doesNotMatch(s.texto, /appmindrenew/);
+});
+
+test('sugestaoDe (card): confiança baixa ou outro idioma ainda sugere o texto, mas para o agente', async () => {
+  const { sugestaoDe } = await import('./infoAcesso.js');
+  const baixa = sugestaoDe({ classe: { sem_acesso: true, confianca: 'media', idioma: 'en' }, produtosAtivos: [mind], email: 'a@x.com', textoModelo: TEXTO_PADRAO });
+  assert.equal(baixa.destino, 'humano'); assert.ok(baixa.texto); assert.match(baixa.motivo, /confiança media/);
+  const pt = sugestaoDe({ classe: { sem_acesso: true, confianca: 'alta', idioma: 'pt' }, produtosAtivos: [mind], email: 'a@x.com', textoModelo: TEXTO_PADRAO });
+  assert.equal(pt.destino, 'humano'); assert.ok(pt.texto);
+});
+
+test('sugestaoDe (card): sem acesso ativo, não é pedido de acesso ou falha da IA não geram texto', async () => {
+  const { sugestaoDe } = await import('./infoAcesso.js');
+  const vencida = sugestaoDe({ classe: { sem_acesso: true, confianca: 'alta', idioma: 'en' }, produtosAtivos: [], compras: [{ ...lung, acesso: 'vencido' }], email: 'a@x.com', textoModelo: TEXTO_PADRAO });
+  assert.equal(vencida.texto, undefined); assert.equal(vencida.destino, 'humano'); assert.match(vencida.motivo, /não está com acesso ativo/);
+  const semCompra = sugestaoDe({ classe: { sem_acesso: true, confianca: 'alta', idioma: 'en' }, produtosAtivos: [], compras: [], email: 'a@x.com', textoModelo: TEXTO_PADRAO });
+  assert.match(semCompra.motivo, /qual e-mail/);
+  const outro = sugestaoDe({ classe: { sem_acesso: false, confianca: 'alta', idioma: 'en', motivo: 'pede reembolso' }, produtosAtivos: [lung], email: 'a@x.com', textoModelo: TEXTO_PADRAO });
+  assert.equal(outro.texto, undefined); assert.match(outro.motivo, /Não é pedido de acesso ao app: pede reembolso/);
+  const falha = sugestaoDe({ classe: { falhou: true, motivo: 'sem chave' }, produtosAtivos: [lung], email: 'a@x.com', textoModelo: TEXTO_PADRAO });
+  assert.equal(falha.erro, 'sem chave');
+});

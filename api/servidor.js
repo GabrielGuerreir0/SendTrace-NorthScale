@@ -49,7 +49,7 @@ import rotasIaConfig from './rotas/iaConfig.js';
 import rotasIaConversas from './rotas/iaConversas.js';
 import rotasInfoAcesso from './rotas/infoAcesso.js';
 import rotasIaSugestoes from './rotas/iaSugestoes.js';
-import { rodadaPeriodica as rodadaInfoAcesso } from './infoAcesso.js';
+import { rodadaPeriodica as rodadaInfoAcesso, rodadaSugestoesPeriodica as rodadaSugestoesInfoAcesso } from './infoAcesso.js';
 import { verificarAcessoPagina } from './acessoPaginas.js';
 import rotasGaleriaExportar from './rotas/galeriaExportar.js';
 import rotasRelatorio from './rotas/relatorio.js';
@@ -599,6 +599,11 @@ const intervaloReembolsoPlataforma = setInterval(async () => {
 const rodarInfoAcesso = () => rodadaInfoAcesso((m) => app.log.info(m)).catch((err) => app.log.error(err, 'falha na IA de acesso dos info produtos'));
 setTimeout(rodarInfoAcesso, 180_000);
 const intervaloInfoAcesso = setInterval(rodarInfoAcesso, 5 * 60 * 1000);
+/* Sugestão da IA de acesso no card (28/12/2026): analisa os e-mails de info produto e só grava em ia_sugestoes, NUNCA envia. Segue a chave das sugestões
+   (ia_sugestoes_ativo), não a da IA de acesso. */
+const rodarSugestoesInfoAcesso = () => rodadaSugestoesInfoAcesso((m) => app.log.info(m)).catch((err) => app.log.error(err, 'falha na sugestão da IA de acesso'));
+setTimeout(rodarSugestoesInfoAcesso, 200_000);
+const intervaloSugestoesInfoAcesso = setInterval(rodarSugestoesInfoAcesso, 5 * 60 * 1000);
 
 /* Pesquisa de estorno (migração 130): convite 12 h depois do estorno + lembrete em 4 dias, a cada 10 min. Nasce DESLIGADA (`pesquisa_estorno_ativo = 'false'`). */
 const rodarPesquisaEstorno = () => rodadaPesquisaEstorno((m) => app.log.info(m)).catch((err) => app.log.error(err, 'falha no envio da pesquisa de estorno'));
@@ -645,6 +650,7 @@ for (const sinal of ['SIGINT', 'SIGTERM']) {
     clearInterval(intervaloReversaoIndireta);
     clearInterval(intervaloReembolsoPlataforma);
     clearInterval(intervaloInfoAcesso);
+    clearInterval(intervaloSugestoesInfoAcesso);
     clearInterval(intervaloPesquisaEstorno);
     clearInterval(intervaloInfoStripe);
     clearInterval(intervaloInfoEnvio);

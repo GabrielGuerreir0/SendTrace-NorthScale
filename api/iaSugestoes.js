@@ -22,14 +22,18 @@ export function parecenca(a, b) {
   return Math.round((comuns / (A.size + B.size - comuns)) * 100) / 100;
 }
 
+/** Sugestões da IA de acesso dos info produtos (api/infoAcesso.js, 28/12): lá `destino = 'humano'` quer dizer "não enviaria sozinha", não "enviaria e escalaria". */
+const eInfoAcesso = (s) => s?.agente === 'info_acesso';
+
 /** A IA enviaria esta resposta? (como no fluxo antigo: resposta válida e cliente que ainda não tinha card). `destino = 'humano'` é à parte: ela enviava E escalava. */
 export function responderia(s) {
-  return !!(s && !s.erro && s.texto && s.elegivel_antigo !== false);
+  return !!(s && !s.erro && s.texto && s.elegivel_antigo !== false && (!eInfoAcesso(s) || s.destino === 'ia'));
 }
 
 /** Por que a IA NÃO enviaria sozinha (texto curto para o card); null quando enviaria. */
 export function motivoNaoResponderia(s) {
   if (!s) return null;
+  if (eInfoAcesso(s) && !s.erro && s.destino === 'humano') return s.motivo_escalonamento || 'A IA de acesso deixaria este caso para o agente.';
   if (s.erro || !s.texto) return 'A IA não conseguiu gerar uma resposta para este e-mail.';
   if (s.elegivel_antigo === false) return 'Cliente que já tinha card antes: a regra antiga deixava só o agente responder.';
   return null;
@@ -37,7 +41,7 @@ export function motivoNaoResponderia(s) {
 
 /** A IA, além de responder, passaria o caso a um agente (caso sensível: ameaça de chargeback, saúde etc.)? */
 export function tambemEscalaria(s) {
-  return !!(s && s.destino === 'humano');
+  return !!(s && s.destino === 'humano' && !eInfoAcesso(s));
 }
 
 /** Sugestão mais recente para o caso (pelo e-mail do cliente) + nota deste usuário + o que o agente já enviou depois. */
@@ -91,7 +95,7 @@ export async function avaliar(sugestaoId, usuario, nota, comentario, db = bancoR
  */
 export async function prontidao({ dias = 30 } = {}, db = bancoReal) {
   const { rows } = await db.query(
-    `SELECT s.id, coalesce(s.codigo, '—') AS codigo, s.destino, s.erro, s.elegivel_antigo, s.texto, s.criado_em,
+    `SELECT s.id, s.agente, coalesce(s.codigo, '—') AS codigo, s.destino, s.erro, s.elegivel_antigo, s.texto, s.criado_em,
             (SELECT corpo_texto FROM email_ia.respostas_agente r
                JOIN email_ia.suporte_escalado c ON c.id = r.caso_id
               WHERE lower(c.remetente_email) = lower(s.remetente_email) AND r.enviado_em >= s.criado_em ORDER BY r.enviado_em LIMIT 1) AS enviado,
@@ -99,7 +103,8 @@ export async function prontidao({ dias = 30 } = {}, db = bancoReal) {
             (SELECT count(*) FILTER (WHERE a.nota = 'ajuste') FROM email_ia.ia_sugestoes_avaliacoes a WHERE a.sugestao_id = s.id)::int AS ajustes,
             (SELECT count(*) FILTER (WHERE a.nota = 'errada') FROM email_ia.ia_sugestoes_avaliacoes a WHERE a.sugestao_id = s.id)::int AS erradas
        FROM email_ia.ia_sugestoes s
-      WHERE s.criado_em > now() - make_interval(days => $1::int)`, [Math.min(Math.max(Number(dias) || 30, 1), 365)]);
+      WHERE s.criado_em > now() - make_interval(days => $1::int)
+        AND (s.agente <> 'info_acesso' OR s.texto IS NOT NULL)`, [Math.min(Math.max(Number(dias) || 30, 1), 365)]);   // e-mail de info produto que não é pedido de acesso não conta
   const porCodigo = new Map();
   const geral = { sugestoes: rows.length, responderia: 0, tambem_escalaria: 0, fora_da_regra_antiga: 0, com_erro: 0, avaliadas: 0, boa: 0, ajuste: 0, errada: 0 };
   for (const r of rows) {

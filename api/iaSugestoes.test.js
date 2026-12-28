@@ -28,3 +28,14 @@ test('notas aceitas e critério para liberar o envio automático', () => {
   assert.deepEqual(NOTAS, ['boa', 'ajuste', 'errada']);
   assert.deepEqual(CRITERIO, { minimo_avaliacoes: 20, percentual_boa: 90 });
 });
+
+test('sugestão da IA de acesso (info produto): "humano" quer dizer que não enviaria sozinha, com o motivo; nunca "também escalaria"', async () => {
+  const { responderia, motivoNaoResponderia, tambemEscalaria } = await import('./iaSugestoes.js');
+  const ok = { agente: 'info_acesso', texto: 'Hi', destino: 'ia', elegivel_antigo: true };
+  assert.equal(responderia(ok), true); assert.equal(motivoNaoResponderia(ok), null); assert.equal(tambemEscalaria(ok), false);
+  const agente = { agente: 'info_acesso', texto: 'Hi', destino: 'humano', motivo_escalonamento: 'Cliente escreveu em pt', elegivel_antigo: true };
+  assert.equal(responderia(agente), false); assert.equal(motivoNaoResponderia(agente), 'Cliente escreveu em pt'); assert.equal(tambemEscalaria(agente), false);
+  const naoAcesso = { agente: 'info_acesso', texto: null, destino: 'humano', motivo_escalonamento: 'Não é pedido de acesso ao app.' };
+  assert.equal(motivoNaoResponderia(naoAcesso), 'Não é pedido de acesso ao app.');
+  assert.equal(tambemEscalaria({ agente: 'pendentes', texto: 'x', destino: 'humano' }), true);   // os casos do n8n continuam como antes
+});

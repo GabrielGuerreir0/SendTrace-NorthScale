@@ -12,6 +12,7 @@
  * "Enviar de verdade" (extras.enviar_de_verdade) nasce 0: mesmo ligada, a IA só SIMULA — grava em info_acesso_execucoes o que enviaria. O e-mail sai
  * pela caixa dos info produtos (support@mydigitalaccess.site), sem cópia em Enviados (a cópia faria o leitor de Enviados tratar a resposta como de agente
  * e mover o card). A resposta fica nas colunas resposta_* do próprio e-mail do cliente, como a IA do n8n sempre fez (a aba "IA em conversa" lê dali).
+ * Desde 28/12/2026 também grava a SUGESTÃO no card (rodadaSugestoes, no fim do arquivo), mesmo desligada: só sugere, nunca envia.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { query } from '../server/db.js';
@@ -192,6 +193,79 @@ export async function rodada({ db = { query }, api, log = () => {}, enviarEmail 
 }
 
 export const rodadaPeriodica = (log) => rodada({ log });
+
+/* ───────── sugestão no card (modo sombra, 28/12/2026) ─────────
+ * A IA de resposta do n8n não pega e-mail de info produto e o prompt dela não conhece os apps. Esta rodada analisa esses e-mails com a classificação
+ * acima e grava o que a IA de acesso responderia em email_ia.ia_sugestoes (agente 'info_acesso'), para o card do Suporte Humano mostrar e os agentes
+ * avaliarem. NADA é enviado e não depende de a IA de acesso estar ligada: segue a chave das sugestões (ia_sugestoes_ativo / _desde / _lote). */
+export const AGENTE_SUGESTAO = 'info_acesso';
+export const CODIGO_SUGESTAO = 'Acesso ao app';
+
+/** O que gravar como sugestão (pura). texto null = a IA de acesso não tem resposta para o caso; destino 'humano' = não enviaria sozinha. */
+export function sugestaoDe({ classe, produtosAtivos, compras = produtosAtivos, nome, email, textoModelo }) {
+  if (classe.falhou) return { erro: classe.motivo || 'A IA não conseguiu analisar o e-mail.' };
+  if (!classe.sem_acesso) return { destino: 'humano', motivo: `Não é pedido de acesso ao app${classe.motivo ? `: ${classe.motivo}` : '.'}` };
+  if (!produtosAtivos.length) {
+    return { destino: 'humano', motivo: compras.length
+      ? 'Pedido de acesso, mas a compra não está com acesso ativo (reembolso, disputa, recusa ou renovação vencida): o agente decide.'
+      : 'Pedido de acesso de quem não tem compra de info produto neste e-mail: o agente confere com qual e-mail a pessoa comprou.' };
+  }
+  const texto = montarResposta(textoModelo, { nome, produtos: produtosAtivos, email });
+  const d = decidir({ classe, produtosAtivos });
+  return d.decisao === 'responder' ? { codigo: CODIGO_SUGESTAO, texto, destino: 'ia' } : { codigo: CODIGO_SUGESTAO, texto, destino: 'humano', motivo: d.motivo };
+}
+
+async function configSugestoes(db) {
+  const { rows } = await db.query(`SELECT chave, valor FROM email_ia.config WHERE chave IN ('ia_sugestoes_ativo', 'ia_sugestoes_desde', 'ia_sugestoes_lote')`);
+  const c = Object.fromEntries(rows.map((r) => [r.chave, r.valor]));
+  const desde = c.ia_sugestoes_desde ? new Date(c.ia_sugestoes_desde) : null;
+  return { ativo: c.ia_sugestoes_ativo === 'true', desde: desde && !Number.isNaN(desde.getTime()) ? desde : null, lote: Math.min(Number(c.ia_sugestoes_lote) || 20, 50) };
+}
+
+/** E-mails de cliente de info produto (caixa dos info produtos ou remetente com compra) desde `desde`, ainda sem sugestão da IA de acesso. */
+export async function candidatosSugestao({ desde, limite = 20, db = { query } } = {}) {
+  const { rows } = await db.query(
+    `SELECT e.id, e.remetente_email, e.remetente_nome, e.assunto, e.corpo_texto
+       FROM email_ia.emails e
+      WHERE e.data_email >= $1::timestamptz
+        AND e.plataforma_origem IS NULL
+        AND coalesce(e.pede_resposta, true)
+        AND e.remetente_email !~* $2
+        AND (e.destinatario ILIKE '%@mydigitalaccess.site%' OR EXISTS (SELECT 1 FROM info_vendas v WHERE lower(v.email) = lower(e.remetente_email)))
+        AND NOT EXISTS (SELECT 1 FROM email_ia.ia_sugestoes s WHERE s.email_id = e.id AND s.agente = $3)
+      ORDER BY e.data_email DESC
+      LIMIT $4`,
+    [desde.toISOString(), REMETENTE_AUTOMATICO.source, AGENTE_SUGESTAO, limite],
+  );
+  return rows;
+}
+
+/** Uma rodada de sugestões. Devolve contagens; desligada (ia_sugestoes_ativo) não faz nada. */
+export async function rodadaSugestoes({ db = { query }, api, log = () => {} } = {}) {
+  const s = await configSugestoes(db);
+  if (!s.ativo || !s.desde) return { desligada: true };
+  const c = await configuracao({ db });
+  const lista = await candidatosSugestao({ desde: s.desde, limite: s.lote, db });
+  const contagem = { ia: 0, humano: 0, erro: 0 };
+  for (const e of lista) {
+    const email = String(e.remetente_email).toLowerCase();
+    const compras = (await infoProdutosPorEmail([email], { db })).get(email) ?? [];
+    const produtosAtivos = compras.filter((p) => p.acesso === 'ativo');
+    const classe = await classificar({ assunto: e.assunto, corpo: e.corpo_texto }, { api, config: c.cfg });
+    const g = sugestaoDe({ classe, produtosAtivos, compras, nome: e.remetente_nome, email, textoModelo: c.textoModelo });
+    const assunto = g.texto ? `Re: ${String(e.assunto || 'Your support request').replace(/^\s*(re|res)\s*:\s*/i, '')}` : null;
+    await db.query(
+      `INSERT INTO email_ia.ia_sugestoes (email_id, remetente_email, agente, codigo, assunto, texto, destino, motivo_escalonamento, elegivel_antigo, modelo, versao_config, erro)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, $9, $10, $11)
+       ON CONFLICT (email_id, agente) DO NOTHING`,
+      [e.id, email, AGENTE_SUGESTAO, g.codigo ?? null, assunto, g.texto ?? null, g.erro ? null : g.destino, g.motivo ?? null, classe.modelo ?? c.cfg.modelo, c.cfg.versao ?? null, g.erro ?? null]);
+    contagem[g.erro ? 'erro' : g.destino] += 1;
+  }
+  if (lista.length) log(`IA de acesso (info produtos): ${lista.length} sugestão(ões) no card ${JSON.stringify(contagem)} — nada foi enviado`);
+  return { avaliados: lista.length, contagem };
+}
+
+export const rodadaSugestoesPeriodica = (log) => rodadaSugestoes({ log });
 
 /**
  * Teste sem efeito colateral (página/CLI): classifica a mensagem digitada para o e-mail informado e mostra o que a IA faria.
