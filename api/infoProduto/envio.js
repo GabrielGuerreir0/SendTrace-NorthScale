@@ -3,6 +3,7 @@
  *
  *   1. Agenda: para cada venda paga (gatilho 'compra') ou cobrança recusada ('pagamento_recusado') feita DEPOIS de `info_envio_desde`, cria uma linha em
  *      `info_envios` por etapa ativa, com `enviar_em = pago_em + espera_h`. Idempotente (UNIQUE venda_id+etapa_id): nada do passado sai.
+ *      Renovação paga de quem nunca teve a 1ª etapa (comprou antes do SendTrace) agenda só essa etapa, o e-mail de acesso (desde 28/12/2026).
  *   2. Envia o que venceu (até `info_envio_max_rodada` por rodada), pela API do Postmark como `info_produtos.email_remetente`. Antes de cada envio confere:
  *      reembolso · disputa · descadastro · pagou depois (para o aviso de pagamento recusado) · já recebeu esta etapa · assinatura cancelada (etapas depois da 1ª).
  *      Quem não passa vira 'ignorado' com o motivo. Cada envio entra em email_envios_log (conta no teto do Postmark).
@@ -36,6 +37,22 @@ export async function agendar(cfg) {
         AND ((e.gatilho = 'compra' AND v.status = 'pago' AND v.tipo IN ('avulsa', 'assinatura'))
           OR (e.gatilho = 'pagamento_recusado' AND v.status = 'falhou'))
       WHERE v.produto_slug IS NOT NULL AND v.email <> '' AND v.pago_em >= $1::timestamptz
+     ON CONFLICT (venda_id, etapa_id) DO NOTHING`, [cfg.desde.toISOString(), cfg.inicio ? cfg.inicio.toISOString() : null]);
+  return (rowCount ?? 0) + await agendarAcessoRenovacao(cfg);
+}
+
+/** Quem só aparece por renovação (comprou antes do SendTrace) nunca recebeu o e-mail de acesso: a renovação paga agenda SÓ a 1ª etapa de compra (ordem 0),
+ *  uma vez por e-mail e produto (qualquer linha anterior dessa etapa, enviada ou ignorada, já basta). A régua inteira continua só para compra nova. */
+export async function agendarAcessoRenovacao(cfg) {
+  if (!cfg.desde) return 0;
+  const { rowCount } = await query(
+    `INSERT INTO info_envios (venda_id, etapa_id, produto_slug, email, enviar_em)
+     SELECT DISTINCT ON (lower(v.email), v.produto_slug) v.id, e.id, v.produto_slug, lower(v.email), GREATEST(v.pago_em, COALESCE($2::timestamptz, v.pago_em))
+       FROM info_vendas v
+       JOIN info_etapas e ON e.ativo AND e.gatilho = 'compra' AND e.ordem = 0 AND (e.produto_slug IS NULL OR e.produto_slug = v.produto_slug)
+      WHERE v.tipo = 'renovacao' AND v.status = 'pago' AND v.produto_slug IS NOT NULL AND v.email <> '' AND v.pago_em >= $1::timestamptz
+        AND NOT EXISTS (SELECT 1 FROM info_envios o WHERE lower(o.email) = lower(v.email) AND o.produto_slug = v.produto_slug AND o.etapa_id = e.id)
+      ORDER BY lower(v.email), v.produto_slug, v.pago_em DESC
      ON CONFLICT (venda_id, etapa_id) DO NOTHING`, [cfg.desde.toISOString(), cfg.inicio ? cfg.inicio.toISOString() : null]);
   return rowCount ?? 0;
 }
