@@ -16,7 +16,7 @@ test('primeiroNome: nome usável vira "Ana"; vazio ou estranho vira "there"', ()
 });
 
 test('blocoDeAcessos: um link por produto, só https', () => {
-  assert.equal(blocoDeAcessos([lung]), '- **NewLung**: https://access.appnewlung.com/');
+  assert.equal(blocoDeAcessos([lung]), '- **NewLung**: https://access.appnewlung.com/?src=ia');
   assert.equal(blocoDeAcessos([mind, lung]).split('\n').length, 2);
   assert.equal(blocoDeAcessos([{ nome: 'X', acesso_url: 'javascript:alert(1)' }, { nome: 'Y', acesso_url: 'http://inseguro' }]), '');
 });
@@ -31,7 +31,7 @@ test('montarResposta: cada cliente recebe o link do que comprou, com o e-mail da
   assert.doesNotMatch(t, /\{\{/);
   const dois = montarResposta(TEXTO_PADRAO, { nome: '', produtos: [mind, lung], email: 'b@x.com' });
   assert.match(dois, /^Hi there,/);
-  assert.match(dois, /appmindrenew/); assert.match(dois, /appnewlung/);
+  assert.match(dois, /appmindrenew\.com\/\?src=ia/); assert.match(dois, /appnewlung\.com\/\?src=ia/);
 });
 
 test('montarResposta: marcador desconhecido fica como está (aparece na prévia)', () => {

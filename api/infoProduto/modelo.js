@@ -37,6 +37,19 @@ export function preencher(texto, vars) {
 /** Variáveis desconhecidas usadas num texto (para recusar ao salvar). */
 export const variaveisDesconhecidas = (texto) => [...new Set([...String(texto ?? '').matchAll(RE_VAR)].map((m) => m[1]).filter((k) => !(k in VARIAVEIS)))];
 
+/**
+ * Link de acesso com a origem (?src=) para o painel Pulso saber qual mensagem trouxe a pessoa ao app: e0, e1… = etapa do pós-venda,
+ * p1… = e-mail de pagamento recusado, ia = resposta do suporte. Só mexe em link https; o resto volta como veio.
+ */
+export function comOrigem(url, src) {
+  const u = String(url ?? '');
+  if (!/^https:\/\//i.test(u) || !/^[a-z0-9_-]{1,24}$/.test(String(src ?? ''))) return u;
+  try { const x = new URL(u); x.searchParams.set('src', src); return x.toString(); } catch { return u; }
+}
+
+/** Origem de uma etapa: e<ordem> (compra) ou p<ordem> (pagamento recusado). */
+export const origemDaEtapa = (etapa) => `${etapa?.gatilho === 'pagamento_recusado' ? 'p' : 'e'}${Number.isInteger(Number(etapa?.ordem)) ? Number(etapa.ordem) : 0}`;
+
 /** Variáveis de uma venda. `venda`: linha de info_vendas; `produto`: linha de info_produtos. */
 export const variaveisDaVenda = (venda, produto) => ({
   first_name: primeiroNome(venda.nome),
@@ -56,7 +69,7 @@ const arrumaSaudacao = (t) => t.replace(/^(Hi|Hello|Dear)\s*,/gm, '$1,').replace
  * O destino de um botão só vira link se começar com https://.
  */
 export function montarEmail({ etapa, venda, produto, descadastro = '' }) {
-  const vars = variaveisDaVenda(venda, produto);
+  const vars = { ...variaveisDaVenda(venda, produto), access_url: comOrigem(produto.acesso_url, origemDaEtapa(etapa)) };
   const assunto = arrumaSaudacao(preencher(etapa.assunto, vars)).replace(/\s+/g, ' ').trim();
   const corpo = arrumaSaudacao(preencher(etapa.corpo_texto, vars)).replace(/\r/g, '').trim();
   const blocos = corpo.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);

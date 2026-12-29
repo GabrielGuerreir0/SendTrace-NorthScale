@@ -18,6 +18,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { query } from '../server/db.js';
 import { enviarRespostaSuporte } from '../server/emailSuporte.js';
 import { configIA } from './iaConfigLeitura.js';
+import { comOrigem } from './infoProduto/modelo.js';
 import { infoProdutosPorEmail } from './pedidoDoCliente.js';
 
 export const CHAVE = 'info_acesso';
@@ -60,7 +61,7 @@ export function primeiroNome(nome) {
 
 /** Um link por produto comprado: "- **MindRenew**: https://…". Só link https vem do cadastro (info_produtos.acesso_url). */
 export function blocoDeAcessos(produtos) {
-  return produtos.filter((p) => /^https:\/\//i.test(p.acesso_url ?? '')).map((p) => `- **${p.nome}**: ${p.acesso_url}`).join('\n');
+  return produtos.filter((p) => /^https:\/\//i.test(p.acesso_url ?? '')).map((p) => `- **${p.nome}**: ${comOrigem(p.acesso_url, 'ia')}`).join('\n');
 }
 
 /** Preenche {{nome}}, {{acessos}} e {{email}}. Marcador desconhecido fica como está (a pré-visualização mostra o erro de digitação). */
